@@ -56,7 +56,7 @@ export const useRecorder = ({ onRecordingComplete }: UseRecorderProps) => {
             };
 
             recorder.onstop = () => {
-                const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+                const audioBlob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
                 audioChunksRef.current = [];
                 mediaRecorderRef.current = null;
                 releaseResources();
