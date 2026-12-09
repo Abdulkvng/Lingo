@@ -42,4 +42,5 @@ export enum Screen {
   Complete,
   Dashboard,
   Profile,
+  History,
 }

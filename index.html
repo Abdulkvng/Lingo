@@ -4,32 +4,74 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lingo - AI Language Coach</title>
+    <meta name="description" content="Say it out loud. Get better every day. One prompt a day: speak your answer and Lingo scores your grammar, pronunciation, fluency, vocabulary and clarity." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Lingo" />
+    <meta property="og:url" content="https://lingo-kvng.vercel.app/" />
+    <meta property="og:title" content="Lingo - AI Language Coach" />
+    <meta property="og:description" content="Say it out loud. Get better every day. One prompt a day: speak your answer and Lingo scores your grammar, pronunciation, fluency, vocabulary and clarity." />
+    <meta property="og:image" content="https://lingo-kvng.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Lingo - AI Language Coach" />
+    <meta name="twitter:description" content="Say it out loud. Get better every day. One prompt a day: speak your answer and Lingo scores your grammar, pronunciation, fluency, vocabulary and clarity." />
+    <meta name="twitter:image" content="https://lingo-kvng.vercel.app/og.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
       tailwind.config = {
         theme: {
           extend: {
             colors: {
-              'lingo-blue': '#007AFF',
-              'lingo-blue-dark': '#005ECC',
-              'lingo-red': '#FF3B30',
-              'lingo-text': '#1A1A1A',
-              'lingo-text-secondary': '#6B7280',
-              'lingo-bg': '#F7F7F7',
-              'lingo-card-bg': '#FFFFFF',
-              'score-grammar': '#007AFF',
-              'score-pronunciation': '#34C759',
-              'score-fluency': '#FF9500',
-              'score-vocabulary': '#8E44AD',
-              'score-clarity': '#FF2D55',
-              'accent-xp': '#FFD60A',
-              'border-gray': '#E5E7EB',
-              'accent-challenge': '#8E44AD',
+              ink: { DEFAULT: '#16150F', soft: '#2A2822', line: '#3A372F' },
+              paper: { DEFAULT: '#F2EEE6', raised: '#FAF8F3', line: '#DED8CB' },
+              muted: '#6F6A5E',
+              signal: { DEFAULT: '#FF4D1F', dark: '#D93A10', wash: '#FFE4D9' },
+            },
+            fontFamily: {
+              display: ['"Bricolage Grotesque"', 'system-ui', 'sans-serif'],
+              sans: ['"Instrument Sans"', 'system-ui', 'sans-serif'],
+              mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
             },
           },
         },
       }
     </script>
+    <style>
+      html, body, #root { height: 100%; }
+      body { -webkit-font-smoothing: antialiased; }
+      ::selection { background: #FF4D1F; color: #FAF8F3; }
+
+      /* screen + element entrances; --i staggers siblings */
+      @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+      @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes grow-x { from { transform: scaleX(0); } }
+      @keyframes ring { from { transform: scale(1); opacity: .55; } to { transform: scale(1.9); opacity: 0; } }
+      @keyframes blink { 50% { opacity: 0; } }
+      .screen-enter { animation: fade .35s ease-out both; }
+      .rise { animation: rise .55s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+      .bar-grow { transform-origin: left; animation: grow-x 1s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 90ms + 200ms); }
+      .record-ring { animation: ring 1.8s cubic-bezier(.2,.6,.3,1) infinite; }
+      .caret { animation: blink 1s steps(1) infinite; }
+
+      /* buttons: slight lift on hover, press-in on click, arrow nudge */
+      .btn { transition: transform .18s cubic-bezier(.2,.7,.2,1), background-color .18s, color .18s, border-color .18s, box-shadow .18s; }
+      .btn:hover:not(:disabled) { transform: translateY(-1px); }
+      .btn:active:not(:disabled) { transform: translateY(0) scale(.97); }
+      .btn .arrow { transition: transform .2s cubic-bezier(.2,.7,.2,1); }
+      .btn:hover .arrow { transform: translateX(3px); }
+
+      .pixelated { image-rendering: pixelated; }
+      .scrollbar-thin { scrollbar-width: thin; scrollbar-color: #DED8CB transparent; }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
+        .record-ring { display: none; }
+      }
+    </style>
   <script type="importmap">
 {
   "imports": {
@@ -44,7 +86,7 @@
 }
 </script>
 </head>
-  <body class="bg-lingo-bg">
+  <body class="bg-paper text-ink font-sans">
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>
   </body>
