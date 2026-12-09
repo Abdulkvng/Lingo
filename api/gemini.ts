@@ -1,47 +1,94 @@
 
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 import { AIFeedback, ProficiencyLevel } from '../types';
 
-// Runs as a Vercel function so the Gemini key stays on the server.
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY ?? "" });
-// Cheapest Flash-Lite model on the free tier that new API keys can use.
-const MODEL = "gemini-3.1-flash-lite";
+// Runs as a Vercel function so the API keys stay on the server.
+// Scoring tries each free Gemini key in order and only falls back to OpenAI (paid)
+// when every Gemini key fails, e.g. after the free daily quota runs out. Gemini is tried
+// first on every request, so it takes over again as soon as its quota resets.
+const GEMINI_MODEL = "gemini-3.1-flash-lite"; // cheapest free-tier model new keys can call
+const OPENAI_MODEL = "gpt-5.4-mini";
+const OPENAI_TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe";
+
+const geminiClients = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_2]
+    .filter((key): key is string => !!key)
+    .map(apiKey => new GoogleGenAI({ apiKey }));
+const openaiKey = process.env.OPENAI_API_KEY;
+
+type Json = Record<string, unknown>;
+
+// Returns Gemini's JSON text, or null when no Gemini key could answer.
+const askGemini = async (system: string, parts: Json[], schema: Json): Promise<string | null> => {
+    for (const client of geminiClients) {
+        try {
+            const response = await client.models.generateContent({
+                model: GEMINI_MODEL,
+                contents: { parts },
+                config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: schema },
+            });
+            const text = response.text?.trim();
+            if (text) return text;
+        } catch (error) {
+            console.warn("Gemini key failed, trying the next provider:", (error as Error).message);
+        }
+    }
+    return null;
+};
+
+const openai = async (path: string, body: BodyInit, json: boolean) => {
+    const response = await fetch(`https://api.openai.com/v1/${path}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${openaiKey}`, ...(json ? { "Content-Type": "application/json" } : {}) },
+        body,
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message ?? `OpenAI request failed (${response.status})`);
+    return data;
+};
+
+const askOpenAI = async (system: string, user: string, schema: Json): Promise<string> => {
+    const data = await openai("chat/completions", JSON.stringify({
+        model: OPENAI_MODEL,
+        messages: [{ role: "system", content: system }, { role: "user", content: user }],
+        response_format: { type: "json_schema", json_schema: { name: "result", strict: true, schema } },
+    }), true);
+    return data.choices[0].message.content;
+};
+
+const transcribeWithOpenAI = async (audio: string, mimeType: string): Promise<string> => {
+    const form = new FormData();
+    const extension = mimeType.split("/")[1].replace("mpeg", "mp3").replace("x-m4a", "m4a");
+    form.append("file", new Blob([Buffer.from(audio, "base64")], { type: mimeType }), `answer.${extension}`);
+    form.append("model", OPENAI_TRANSCRIBE_MODEL);
+    const data = await openai("audio/transcriptions", form, false);
+    return data.text;
+};
+
+const NO_PROVIDER = "Lingo's AI is out of free requests for today. Try again tomorrow.";
 
 const challengeWordsSchema = {
-    type: Type.ARRAY,
-    items: {
-      type: Type.STRING
-    }
+    type: "object",
+    properties: { words: { type: "array", items: { type: "string" } } },
+    required: ["words"],
+    additionalProperties: false,
 };
 
 const getChallengeWords = async (prompt: string, targetLanguage: string, proficiency: ProficiencyLevel): Promise<string[]> => {
     try {
         // Strictly enforce proficiency level appropriateness
-        const systemInstruction = `You are an expert language curriculum designer. Generate exactly 4 challenging but appropriate vocabulary words or short idioms for a user learning ${targetLanguage} at a **${proficiency}** level.
+        const system = `You are an expert language curriculum designer. Generate exactly 4 challenging but appropriate vocabulary words or short idioms for a user learning ${targetLanguage} at a **${proficiency}** level.
 
 Rules:
 1. **Beginner**: Use ONLY high-frequency, daily survival words (A1/A2). NO abstract concepts or rare idioms.
 2. **Intermediate**: Use conversational connectors, B1/B2 nouns/verbs.
 3. **Expert**: Use C1/C2 nuanced vocabulary, formal terms, or native idioms.
 4. The words must be relevant to the topic: "${prompt}".
-5. Return ONLY a JSON array of strings.`;
-
-        const response = await ai.models.generateContent({
-            model: MODEL,
-            contents: `Generate words for: "${prompt}"`,
-            config: {
-                systemInstruction,
-                responseMimeType: "application/json",
-                responseSchema: challengeWordsSchema,
-            }
-        });
-
-        const jsonText = response.text.trim();
-        if (!jsonText) {
-             throw new Error("API returned empty response for challenge words.");
-        }
-        return JSON.parse(jsonText);
-
+5. Return them as the "words" array.`;
+        const user = `Generate words for: "${prompt}"`;
+        let json = await askGemini(system, [{ text: user }], challengeWordsSchema);
+        if (!json && openaiKey) json = await askOpenAI(system, user, challengeWordsSchema);
+        if (!json) throw new Error(NO_PROVIDER);
+        return JSON.parse(json).words;
     } catch (error) {
         console.error("Error getting challenge words:", error);
         // Return a safe fallback if API fails
@@ -50,50 +97,43 @@ Rules:
 };
 
 const feedbackItemSchema = {
-    type: Type.OBJECT,
+    type: "object",
     properties: {
-        score: { type: Type.NUMBER, description: "Strict score from 1 to 100." },
-        feedback: { type: Type.STRING, description: "1-2 short, constructive bullet points." }
+        score: { type: "number", description: "Strict score from 1 to 100." },
+        feedback: { type: "string", description: "1-2 short, constructive bullet points." }
     },
-    required: ["score", "feedback"]
+    required: ["score", "feedback"],
+    additionalProperties: false,
 };
 
 const feedbackSchema = {
-    type: Type.OBJECT,
+    type: "object",
     properties: {
-        transcription: {
-            type: Type.STRING,
-            description: "The verbatim transcription."
-        },
-        feedback: {
-            type: Type.OBJECT,
-            properties: {
-                grammar: { ...feedbackItemSchema, description: "Evaluation of syntax, verb conjugation, and sentence logic." },
-                pronunciation: feedbackItemSchema,
-                fluency: feedbackItemSchema,
-                vocabulary: feedbackItemSchema,
-                clarity: { ...feedbackItemSchema, description: "Evaluation of how clear the speech was AND IF IT DIRECTLY ANSWERED THE PROMPT." },
-                overallScore: {
-                    type: Type.NUMBER,
-                    description: "The mathematical average of the 5 sub-scores."
-                },
-                challengeWordsUsed: {
-                    type: Type.ARRAY,
-                    items: {
-                        type: Type.OBJECT,
-                        properties: {
-                            word: { type: Type.STRING },
-                            used: { type: Type.BOOLEAN },
-                            feedback: { type: Type.STRING }
-                        },
-                        required: ["word", "used", "feedback"]
-                    }
-                }
-            },
-            required: ["grammar", "pronunciation", "fluency", "vocabulary", "clarity", "overallScore", "challengeWordsUsed"]
+        grammar: { ...feedbackItemSchema, description: "Evaluation of syntax, verb conjugation, and sentence logic." },
+        pronunciation: feedbackItemSchema,
+        fluency: feedbackItemSchema,
+        vocabulary: feedbackItemSchema,
+        clarity: { ...feedbackItemSchema, description: "Evaluation of how clear the speech was AND IF IT DIRECTLY ANSWERED THE PROMPT." },
+        overallScore: { type: "number", description: "The mathematical average of the 5 sub-scores." },
+        challengeWordsUsed: {
+            type: "array",
+            items: {
+                type: "object",
+                properties: { word: { type: "string" }, used: { type: "boolean" }, feedback: { type: "string" } },
+                required: ["word", "used", "feedback"],
+                additionalProperties: false,
+            }
         }
     },
-    required: ["transcription", "feedback"]
+    required: ["grammar", "pronunciation", "fluency", "vocabulary", "clarity", "overallScore", "challengeWordsUsed"],
+    additionalProperties: false,
+};
+
+const evaluationSchema = {
+    type: "object",
+    properties: { transcription: { type: "string", description: "The verbatim transcription." }, feedback: feedbackSchema },
+    required: ["transcription", "feedback"],
+    additionalProperties: false,
 };
 
 const evaluateSpeech = async (
@@ -105,15 +145,7 @@ const evaluateSpeech = async (
     challengeWords: string[],
     userName: string
 ): Promise<{ transcription: string; feedback: AIFeedback }> => {
-    try {
-        const audioPart = {
-            inlineData: {
-                mimeType,
-                data: audioData,
-            },
-        };
-
-        const systemInstruction = `You are 'Lingo', a strict but helpful language examiner. You are evaluating ${userName}, a ${proficiency} level learner of ${targetLanguage}.
+    const system = `You are 'Lingo', a strict but helpful language examiner. You are evaluating ${userName}, a ${proficiency} level learner of ${targetLanguage}.
 
 **SCORING RUBRIC (STRICT):**
 
@@ -135,42 +167,41 @@ const evaluateSpeech = async (
 
 5. **Feedback Style:** Be direct. Address ${userName} by name occasionally in the feedback text if it feels natural.`;
 
-        const textPart = {
-            text: `Evaluate this audio response to the prompt: "${dailyPrompt}".`
-        };
+    const gemini = await askGemini(system, [
+        { inlineData: { mimeType, data: audioData } },
+        { text: `Evaluate this audio response to the prompt: "${dailyPrompt}".` },
+    ], evaluationSchema);
+    if (gemini) return JSON.parse(gemini);
+    if (!openaiKey) throw new Error(NO_PROVIDER);
 
-        const response = await ai.models.generateContent({
-            model: MODEL,
-            contents: { parts: [audioPart, textPart] },
-            config: {
-                systemInstruction,
-                responseMimeType: "application/json",
-                responseSchema: feedbackSchema
-            }
-        });
-
-        const jsonText = response.text.trim();
-        const parsedResponse = JSON.parse(jsonText);
-
-        if (!parsedResponse.transcription || !parsedResponse.feedback) {
-             throw new Error("AI response is missing required fields.");
-        }
-        
-        return {
-            transcription: parsedResponse.transcription,
-            feedback: parsedResponse.feedback
-        };
+    // OpenAI's chat models only take wav/mp3 audio, and browsers record webm or mp4,
+    // so the backup transcribes first and scores the transcript.
+    try {
+        const transcription = await transcribeWithOpenAI(audioData, mimeType);
+        const json = await askOpenAI(
+            `${system}\n\nYou only have an automatic transcript, not the audio. Judge pronunciation from it: misheard, garbled or wrong-language words usually mean unclear pronunciation.`,
+            `Evaluate this response to the prompt: "${dailyPrompt}".\n\nTranscript:\n${transcription}`,
+            feedbackSchema,
+        );
+        return { transcription, feedback: JSON.parse(json) };
     } catch (error) {
-        console.error("Error evaluating speech:", error);
-        throw new Error("Failed to process audio. Please try again.");
+        console.error("OpenAI backup failed:", (error as Error).message);
+        throw new Error(NO_PROVIDER);
     }
+};
+
+// The models don't reliably follow the rubric's math, so the overall score is recomputed:
+// the average of the five skills, capped below 50 when the answer is off-topic (clarity < 40).
+const scoreOverall = (feedback: AIFeedback) => {
+    const { grammar, pronunciation, fluency, vocabulary, clarity } = feedback;
+    const average = Math.round((grammar.score + pronunciation.score + fluency.score + vocabulary.score + clarity.score) / 5);
+    feedback.overallScore = clarity.score < 40 ? Math.min(average, 49) : average;
 };
 
 const MAX_AUDIO_BASE64 = 4_000_000; // Vercel caps request bodies at 4.5 MB
 const LEVELS = ["Beginner", "Intermediate", "Expert"];
 // Each visitor (by IP) gets 5 scored recordings per UTC day. Counts live in this function
-// instance's memory, so a cold start or a second instance resets them; Gemini's free-tier
-// rate limit is the hard stop behind this.
+// instance's memory, so a cold start or a second instance resets them.
 const DAILY_RECORDINGS = 5;
 const usage = new Map<string, number>();
 let usageDay = "";
@@ -190,7 +221,7 @@ const text = (value: unknown, max: number) => typeof value === "string" && value
 
 export default async function handler(req: any, res: any) {
     if (req.method !== "POST") return res.status(405).json({ error: "Use POST." });
-    if (!process.env.GEMINI_API_KEY) return res.status(500).json({ error: "The server has no Gemini key." });
+    if (!geminiClients.length && !openaiKey) return res.status(500).json({ error: "The server has no AI keys." });
     const body = req.body ?? {};
     if (!text(body.targetLanguage, 40) || !LEVELS.includes(body.proficiency) || !text(body.prompt, 500)) {
         return res.status(400).json({ error: "Missing or invalid prompt, language or level." });
@@ -209,6 +240,7 @@ export default async function handler(req: any, res: any) {
         }
         try {
             const result = await evaluateSpeech(body.audio, body.mimeType, body.targetLanguage, body.proficiency, body.prompt, words, text(body.userName, 60) ? body.userName : "User");
+            scoreOverall(result.feedback);
             return res.status(200).json(result);
         } catch (error) {
             usage.set(ip, Math.max(0, (usage.get(ip) ?? 1) - 1)); // a failed call shouldn't use up a recording
