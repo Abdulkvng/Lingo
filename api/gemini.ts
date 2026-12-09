@@ -4,6 +4,8 @@ import { AIFeedback, ProficiencyLevel } from '../types';
 
 // Runs as a Vercel function so the Gemini key stays on the server.
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY ?? "" });
+// Cheapest Flash-Lite model on the free tier that new API keys can use.
+const MODEL = "gemini-3.1-flash-lite";
 
 const challengeWordsSchema = {
     type: Type.ARRAY,
@@ -25,7 +27,7 @@ Rules:
 5. Return ONLY a JSON array of strings.`;
 
         const response = await ai.models.generateContent({
-            model: "gemini-2.5-flash",
+            model: MODEL,
             contents: `Generate words for: "${prompt}"`,
             config: {
                 systemInstruction,
@@ -138,7 +140,7 @@ const evaluateSpeech = async (
         };
 
         const response = await ai.models.generateContent({
-            model: "gemini-2.5-flash",
+            model: MODEL,
             contents: { parts: [audioPart, textPart] },
             config: {
                 systemInstruction,
