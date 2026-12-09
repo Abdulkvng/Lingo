@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import Header, { Page, Card, Eyebrow, BUTTON, Arrow, delay } from './Header';
 import LanguageSelector, { findLanguage } from './LanguageSelector';
 import DitherCanvas, { ripples } from './DitherCanvas';
-import PixelWordmark from './PixelWordmark';
 import { Screen, ProficiencyLevel, Recording } from '../types';
 import { formatDay } from '../utils/stats';
 
@@ -122,10 +121,6 @@ const PromptScreen: React.FC<PromptScreenProps> = ({
           <strong className="font-semibold">Error: </strong>{error}
         </div>
       )}
-
-      <footer className="mt-16 sm:mt-24 pb-4">
-        <PixelWordmark />
-      </footer>
     </Page>
   );
 };

@@ -3,6 +3,7 @@ import { Screen, Recording, ProficiencyLevel } from '../types';
 import { dailyStreak, totalXp } from '../utils/stats';
 import Logo from './Logo';
 import DitherCanvas, { dunes } from './DitherCanvas';
+import PixelWordmark from './PixelWordmark';
 
 const NAV = [
   { label: 'Practice', screen: Screen.Prompt, icon: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z M19 11a7 7 0 0 1-14 0 M12 18v3' },
@@ -73,6 +74,7 @@ const AppShell: React.FC<AppShellProps> = ({ screen, onNavigate, userName, targe
         </nav>
 
         <div className="mt-auto relative">
+          <PixelWordmark className="px-6 pb-3" />
           <DitherCanvas field={dunes} colors={SIDEBAR_COLORS} cell={3} fps={18} className="w-full h-40" />
           <div className="px-6 pb-6 pt-1">
             <div className="flex gap-6 font-mono text-[11px] uppercase tracking-wider text-paper/50">

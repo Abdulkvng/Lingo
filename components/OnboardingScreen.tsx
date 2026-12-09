@@ -3,7 +3,6 @@ import { LANGUAGES } from './LanguageSelector';
 import Logo from './Logo';
 import DitherCanvas, { dunes } from './DitherCanvas';
 import { BUTTON, Arrow, Eyebrow, delay } from './Header';
-import PixelWordmark from './PixelWordmark';
 
 interface OnboardingScreenProps {
   onComplete: (name: string, language: string) => void;
@@ -118,10 +117,6 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
             </div>
           </div>
         )}
-
-        <footer className="flex-shrink-0 px-6 pt-16 pb-12 lg:px-14">
-          <PixelWordmark />
-        </footer>
       </main>
     </div>
   );

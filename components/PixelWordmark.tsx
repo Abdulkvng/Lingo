@@ -1,14 +1,15 @@
 import React, { useEffect, useRef } from 'react';
 
-// Closing wordmark: "lingo" drawn from loose pixels that fall into the letters as the reader reaches
-// the bottom of the page. Pixels near the pointer scatter away and drift back. Ink letters, with
+// Sidebar wordmark: "lingo" drawn from loose pixels that fall into the letters when the app opens.
+// Pixels near the pointer scatter away and drift back. Paper letters on the ink sidebar, with
 // vermilion for pixels still in flight and a few that blink once settled.
 const WORD = 'lingo';
 const FONT = '800 100px "Bricolage Grotesque"';
-const COLS = 240;
+// 100 columns across the 200px sidebar keeps every pixel exactly 2x2.
+const COLS = 100;
 const TRACKING = -0.045;
-const INK = [22, 21, 15];
-const SOFT = [42, 40, 34];
+const PAPER = [242, 238, 230];
+const SOFT = [168, 163, 152];
 const SIGNAL = [255, 77, 31];
 const SIGNAL_DARK = [217, 58, 16];
 
@@ -44,13 +45,6 @@ function letterPixels() {
   const points: [number, number][] = [];
   for (let y = 0; y < rows; y++) for (let x = 0; x < COLS; x++) if (data[(y * COLS + x) * 4 + 3] > 128) points.push([x, y]);
   return { points, rows };
-}
-
-function scrollParent(element: HTMLElement) {
-  for (let node = element.parentElement; node; node = node.parentElement) {
-    if (/auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
-  }
-  return null;
 }
 
 const PixelWordmark: React.FC<{ className?: string }> = ({ className = '' }) => {
@@ -90,13 +84,17 @@ const PixelWordmark: React.FC<{ className?: string }> = ({ className = '' }) => 
       });
 
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const scroller = scrollParent(canvas);
+      const ASSEMBLE_MS = 1800;
+      const start = performance.now();
       let progress = still ? 1 : 0;
       let pointer: { x: number; y: number } | null = null;
       let visible = false;
       let frame = 0;
 
       const draw = (now: number) => {
+        if (!still) {
+          progress = Math.min((now - start) / ASSEMBLE_MS, 1);
+        }
         pixels.fill(0);
         const blink = Math.floor(now / 420);
         for (let i = 0; i < count; i++) {
@@ -114,8 +112,8 @@ const PixelWordmark: React.FC<{ className?: string }> = ({ className = '' }) => 
               const dx = x[i] - pointer.x;
               const dy = y[i] - pointer.y;
               const distance = dx * dx + dy * dy;
-              if (distance < 200) {
-                const push = ((200 - distance) / 200) * 2.4 / Math.sqrt(distance + 0.01);
+              if (distance < 60) {
+                const push = ((60 - distance) / 60) * 1.6 / Math.sqrt(distance + 0.01);
                 vx[i] += dx * push;
                 vy[i] += dy * push;
               }
@@ -132,7 +130,7 @@ const PixelWordmark: React.FC<{ className?: string }> = ({ className = '' }) => 
           const color = !settled ? SIGNAL
             : tint[i] === 1 && (blink + i) % 7 === 0 ? SIGNAL
             : tint[i] === 2 ? SIGNAL_DARK
-            : py % 3 === 2 ? SOFT : INK;
+            : py % 3 === 2 ? SOFT : PAPER;
           const at = (py * COLS + px) * 4;
           pixels[at] = color[0];
           pixels[at + 1] = color[1];
@@ -143,14 +141,6 @@ const PixelWordmark: React.FC<{ className?: string }> = ({ className = '' }) => 
         if (visible && !still) frame = requestAnimationFrame(draw);
       };
 
-      // Fully assembled once the reader reaches the bottom of whatever scrolls, 40px under the word.
-      // With reduced motion the word is drawn finished once and never moves.
-      const onScroll = () => {
-        if (still) return;
-        const box = canvas.getBoundingClientRect();
-        const bottom = Math.min(innerHeight, scroller ? scroller.getBoundingClientRect().bottom : innerHeight);
-        progress = Math.min(Math.max((bottom - box.top) / (box.height + 40), 0), 1);
-      };
       const observer = new IntersectionObserver(([entry]) => {
         const was = visible;
         visible = entry.isIntersecting;
@@ -163,19 +153,13 @@ const PixelWordmark: React.FC<{ className?: string }> = ({ className = '' }) => 
         pointer = { x: ((event.clientX - box.left) / box.width) * COLS, y: ((event.clientY - box.top) / box.height) * rows };
       };
       const onLeave = () => { pointer = null; };
-      // Capture catches scrolls of inner containers too; scroll events don't bubble.
-      addEventListener('scroll', onScroll, { capture: true, passive: true });
-      addEventListener('resize', onScroll);
       canvas.addEventListener('pointermove', onMove);
       canvas.addEventListener('pointerleave', onLeave);
-      onScroll();
-      draw(0);
+      draw(start);
 
       stop = () => {
         observer.disconnect();
         cancelAnimationFrame(frame);
-        removeEventListener('scroll', onScroll, { capture: true });
-        removeEventListener('resize', onScroll);
         canvas.removeEventListener('pointermove', onMove);
         canvas.removeEventListener('pointerleave', onLeave);
       };
@@ -192,7 +176,7 @@ const PixelWordmark: React.FC<{ className?: string }> = ({ className = '' }) => 
       ref={canvasRef}
       role="img"
       aria-label="lingo"
-      className={`pixelated block w-full h-auto touch-pan-y ${className}`}
+      className={`pixelated block w-full h-auto ${className}`}
     />
   );
 };
