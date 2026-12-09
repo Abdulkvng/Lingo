@@ -24,6 +24,14 @@ const PROMPTS = [
     "Describe a challenge you overcame and what you learned from it."
 ];
 
+// Mirrors the server's daily cap in api/gemini.ts so people hear about it before recording.
+const DAILY_RECORDINGS = 5;
+const utcDay = () => new Date().toISOString().slice(0, 10);
+const recordingsToday = () => {
+    const [day, count] = (localStorage.getItem('lingo-recordings-today') || '').split(':');
+    return day === utcDay() ? Number(count) || 0 : 0;
+};
+
 const App: React.FC = () => {
     const [screen, setScreen] = useState<Screen>(Screen.Loading); // Start loading to check DB/Localstorage
     const [currentPrompt] = useState<string>(PROMPTS[Math.floor(Math.random() * PROMPTS.length)]);
@@ -116,6 +124,10 @@ const App: React.FC = () => {
     }, [userName, fetchWords]);
 
     const handleStartRecording = () => {
+        if (recordingsToday() >= DAILY_RECORDINGS) {
+            setError(`You've used today's ${DAILY_RECORDINGS} recordings. Come back tomorrow.`);
+            return;
+        }
         setError(null);
         setScreen(Screen.Recording);
     };
@@ -129,6 +141,7 @@ const App: React.FC = () => {
         try {
             const result = await evaluateSpeech(audioBlob, targetLanguage, proficiencyLevel, currentPrompt, challengeWords, userName || 'User');
             if (result.transcription && result.feedback) {
+                localStorage.setItem('lingo-recordings-today', `${utcDay()}:${recordingsToday() + 1}`);
                 setFeedback(result.feedback);
                 setTranscription(result.transcription);
                 
@@ -154,7 +167,7 @@ const App: React.FC = () => {
         } catch (err) {
             console.error(err);
             const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred.';
-            setError(`Failed to evaluate audio. Error: ${errorMessage}`);
+            setError(errorMessage);
             setScreen(Screen.Prompt);
         }
     }, [currentPrompt, targetLanguage, proficiencyLevel, challengeWords, userName]);

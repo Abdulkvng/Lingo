@@ -168,6 +168,24 @@ const evaluateSpeech = async (
 
 const MAX_AUDIO_BASE64 = 4_000_000; // Vercel caps request bodies at 4.5 MB
 const LEVELS = ["Beginner", "Intermediate", "Expert"];
+// Each visitor (by IP) gets 5 scored recordings per UTC day. Counts live in this function
+// instance's memory, so a cold start or a second instance resets them; Gemini's free-tier
+// rate limit is the hard stop behind this.
+const DAILY_RECORDINGS = 5;
+const usage = new Map<string, number>();
+let usageDay = "";
+const takeRecording = (ip: string) => {
+    const day = new Date().toISOString().slice(0, 10);
+    if (day !== usageDay) {
+        usage.clear();
+        usageDay = day;
+    }
+    const used = usage.get(ip) ?? 0;
+    if (used >= DAILY_RECORDINGS) return false;
+    usage.set(ip, used + 1);
+    return true;
+};
+
 const text = (value: unknown, max: number) => typeof value === "string" && value.length > 0 && value.length <= max;
 
 export default async function handler(req: any, res: any) {
@@ -185,10 +203,15 @@ export default async function handler(req: any, res: any) {
         if (!text(body.audio, MAX_AUDIO_BASE64) || !text(body.mimeType, 60) || !body.mimeType.startsWith("audio/")) {
             return res.status(400).json({ error: "The recording is missing or too long." });
         }
+        const ip = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || "unknown";
+        if (!takeRecording(ip)) {
+            return res.status(429).json({ error: `You've used today's ${DAILY_RECORDINGS} recordings. Come back tomorrow.` });
+        }
         try {
             const result = await evaluateSpeech(body.audio, body.mimeType, body.targetLanguage, body.proficiency, body.prompt, words, text(body.userName, 60) ? body.userName : "User");
             return res.status(200).json(result);
         } catch (error) {
+            usage.set(ip, Math.max(0, (usage.get(ip) ?? 1) - 1)); // a failed call shouldn't use up a recording
             return res.status(502).json({ error: (error as Error).message });
         }
     }

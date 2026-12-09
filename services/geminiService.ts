@@ -42,19 +42,14 @@ export const evaluateSpeech = async (
     challengeWords: string[],
     userName: string
 ): Promise<{ transcription: string; feedback: AIFeedback }> => {
-    try {
-        return await callGemini({
-            action: 'evaluate',
-            audio: await blobToBase64(audioBlob),
-            mimeType: (audioBlob.type || 'audio/webm').split(';')[0],
-            targetLanguage,
-            proficiency,
-            prompt: dailyPrompt,
-            challengeWords,
-            userName,
-        });
-    } catch (error) {
-        console.error("Error evaluating speech:", error);
-        throw new Error("Failed to process audio. Please try again.");
-    }
+    return callGemini({
+        action: 'evaluate',
+        audio: await blobToBase64(audioBlob),
+        mimeType: (audioBlob.type || 'audio/webm').split(';')[0],
+        targetLanguage,
+        proficiency,
+        prompt: dailyPrompt,
+        challengeWords,
+        userName,
+    });
 };
