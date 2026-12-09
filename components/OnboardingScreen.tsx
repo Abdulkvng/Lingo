@@ -3,6 +3,7 @@ import { LANGUAGES } from './LanguageSelector';
 import Logo from './Logo';
 import DitherCanvas, { dunes } from './DitherCanvas';
 import { BUTTON, Arrow, Eyebrow, delay } from './Header';
+import PixelWordmark from './PixelWordmark';
 
 interface OnboardingScreenProps {
   onComplete: (name: string, language: string) => void;
@@ -83,7 +84,7 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
         )}
 
         {step === 2 && (
-          <div key="lang" className="screen-enter flex-1 flex flex-col px-6 py-8 lg:px-14 lg:py-10 min-h-0">
+          <div key="lang" className="screen-enter flex-1 flex flex-col px-6 py-8 lg:px-14 lg:py-10">
             <Eyebrow className="rise">Nice to meet you, {name.trim()}</Eyebrow>
             <h1 className="rise mt-3 font-display text-4xl lg:text-5xl font-extrabold tracking-[-0.035em]" style={delay(1)}>
               Which language are you learning?
@@ -117,6 +118,10 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
             </div>
           </div>
         )}
+
+        <footer className="flex-shrink-0 px-6 pt-16 pb-12 lg:px-14">
+          <PixelWordmark />
+        </footer>
       </main>
     </div>
   );
