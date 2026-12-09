@@ -1,25 +1,29 @@
 import React from 'react';
+import { useCountUp } from '../hooks/motion';
+import { delay } from './Header';
 
 interface ScoreCardProps {
   title: string;
   score: number; // 0-100
   feedback: string;
-  color: string;
+  index?: number; // position in the list, drives the stagger
 }
 
-const ScoreCard: React.FC<ScoreCardProps> = ({ title, score, feedback, color }) => {
-  const scoreColor = score < 50 ? 'text-lingo-red' : score < 80 ? 'text-score-fluency' : 'text-score-pronunciation';
+/** One skill in the breakdown: name, counting score, growing bar, coach notes. */
+const ScoreCard: React.FC<ScoreCardProps> = ({ title, score, feedback, index = 0 }) => {
+  const shown = useCountUp(Math.round(score), 1000, 200 + index * 90);
+  const weak = score < 60;
 
   return (
-    <div className="bg-lingo-card-bg p-4 rounded-2xl border border-border-gray mb-4">
-      <div className="flex items-center space-x-4 mb-2">
-        <h3 className="font-bold text-lg text-lingo-text flex-grow">{title}</h3>
-        <span className={`text-2xl font-bold ${scoreColor}`}>{score}%</span>
+    <div className="rise py-5 first:pt-0 last:pb-0" style={delay(index)}>
+      <div className="flex items-baseline justify-between gap-4">
+        <h3 className="font-semibold text-[17px]">{title}</h3>
+        <span className={`font-display text-3xl font-extrabold tracking-[-0.03em] tabular-nums ${weak ? 'text-signal' : ''}`}>{shown}</span>
       </div>
-      <div className="w-full bg-gray-200 rounded-full h-2 mb-3">
-          <div className="h-2 rounded-full" style={{ width: `${score}%`, backgroundColor: color }}></div>
+      <div className="mt-2.5 h-1.5 rounded-full bg-paper-line overflow-hidden">
+        <div className={`bar-grow h-full rounded-full ${weak ? 'bg-signal' : 'bg-ink'}`} style={{ width: `${score}%`, ...delay(index) }} />
       </div>
-      <p className="text-lingo-text-secondary whitespace-pre-line">{feedback}</p>
+      <p className="mt-3 text-[15px] leading-relaxed text-muted whitespace-pre-line">{feedback}</p>
     </div>
   );
 };

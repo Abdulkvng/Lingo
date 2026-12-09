@@ -9,6 +9,8 @@ import CompletionScreen from './components/CompletionScreen';
 import DashboardScreen from './components/DashboardScreen';
 import ProfileScreen from './components/ProfileScreen';
 import OnboardingScreen from './components/OnboardingScreen';
+import HistoryScreen from './components/HistoryScreen';
+import AppShell from './components/AppShell';
 import { evaluateSpeech, getChallengeWords } from './services/geminiService';
 import { initDB, saveRecordingToDB, getRecordingsFromDB, clearAllRecordingsFromDB } from './services/db';
 
@@ -28,6 +30,8 @@ const App: React.FC = () => {
     const [feedback, setFeedback] = useState<AIFeedback | null>(null);
     const [transcription, setTranscription] = useState<string>('');
     const [error, setError] = useState<string | null>(null);
+    const [booting, setBooting] = useState(true);
+    const [historySelection, setHistorySelection] = useState<Recording | null>(null);
     
     const [userName, setUserName] = useState<string | null>(null);
     
@@ -68,6 +72,8 @@ const App: React.FC = () => {
                 console.error("Initialization error", err);
                 // Fallback
                 setScreen(Screen.Prompt);
+            } finally {
+                setBooting(false);
             }
         };
         init();
@@ -76,12 +82,7 @@ const App: React.FC = () => {
     useEffect(() => {
         localStorage.setItem('lingo-proficiency', proficiencyLevel);
         localStorage.setItem('lingo-language', targetLanguage);
-        
-        // Fetch words only if we are past onboarding
-        if (screen !== Screen.Onboarding && screen !== Screen.Loading) {
-            fetchWords();
-        }
-    }, [proficiencyLevel, targetLanguage, screen]);
+    }, [proficiencyLevel, targetLanguage]);
 
     const handleOnboardingComplete = (name: string, language: string) => {
         localStorage.setItem('lingo-username', name);
@@ -106,12 +107,13 @@ const App: React.FC = () => {
         }
     }, [currentPrompt, targetLanguage, proficiencyLevel]);
 
-    // Trigger fetch when dependencies change, but ensure we don't fetch during onboarding
+    // Fetch once onboarding is done, then again only when the prompt, language or level changes,
+    // so the words stay put while moving between screens or recording.
     useEffect(() => {
-        if (userName && screen === Screen.Prompt) {
+        if (userName) {
             fetchWords();
         }
-    }, [currentPrompt, targetLanguage, proficiencyLevel, userName, screen, fetchWords]);
+    }, [userName, fetchWords]);
 
     const handleStartRecording = () => {
         setError(null);
@@ -163,37 +165,56 @@ const App: React.FC = () => {
             setFeedback(null);
             setTranscription('');
         }
+        if (targetScreen === Screen.History) {
+            setHistorySelection(null);
+        }
         setScreen(targetScreen);
     };
 
+    const openRecording = (rec: Recording) => {
+        setHistorySelection(rec);
+        setScreen(Screen.History);
+    };
+
+    if (booting) {
+        return <LoadingScreen variant="boot" />;
+    }
+
+    // Focused, full-screen steps: no navigation while onboarding, recording or waiting on feedback.
+    switch (screen) {
+        case Screen.Onboarding:
+            return <OnboardingScreen onComplete={handleOnboardingComplete} />;
+        case Screen.Recording:
+            return <RecordingScreen prompt={currentPrompt} onRecordingComplete={handleRecordingComplete} onCancel={handleCancelRecording} challengeWords={challengeWords} />;
+        case Screen.Loading:
+            return <LoadingScreen />;
+    }
+
     const renderScreen = () => {
         switch (screen) {
-            case Screen.Onboarding:
-                return <OnboardingScreen onComplete={handleOnboardingComplete} />;
-            case Screen.Recording:
-                return <RecordingScreen prompt={currentPrompt} onRecordingComplete={handleRecordingComplete} onCancel={handleCancelRecording} challengeWords={challengeWords} />;
-            case Screen.Loading:
-                return <LoadingScreen />;
             case Screen.Feedback:
-                return feedback && <FeedbackScreen feedback={feedback} transcription={transcription} onContinue={() => handleNavigation(Screen.Complete)} onRetry={() => handleNavigation(Screen.Prompt)} />;
+                return feedback && <FeedbackScreen feedback={feedback} transcription={transcription} prompt={currentPrompt} onContinue={() => handleNavigation(Screen.Complete)} onRetry={() => handleNavigation(Screen.Prompt)} />;
             case Screen.Complete:
                 return feedback && <CompletionScreen feedback={feedback} onContinue={() => handleNavigation(Screen.Prompt)} />;
             case Screen.Dashboard:
-                return <DashboardScreen recordings={pastRecordings} onBack={() => handleNavigation(Screen.Prompt)} />;
+                return <DashboardScreen recordings={pastRecordings} onNavigate={handleNavigation} onOpenRecording={openRecording} />;
+            case Screen.History:
+                return <HistoryScreen recordings={pastRecordings} selected={historySelection} onSelect={setHistorySelection} onNavigate={handleNavigation} />;
             case Screen.Profile:
-                return <ProfileScreen 
-                            proficiency={proficiencyLevel} 
+                return <ProfileScreen
+                            proficiency={proficiencyLevel}
                             setProficiency={setProficiencyLevel}
-                            onBack={() => handleNavigation(Screen.Prompt)}
+                            targetLanguage={targetLanguage}
+                            onLanguageChange={setTargetLanguage}
                             recordings={pastRecordings}
                             setRecordings={setPastRecordings}
                             userName={userName || 'Guest'}
-                        />
+                        />;
             case Screen.Prompt:
             default:
-                return <PromptScreen 
-                            prompt={currentPrompt} 
-                            onStartRecording={handleStartRecording} 
+                return <PromptScreen
+                            prompt={currentPrompt}
+                            onStartRecording={handleStartRecording}
                             onNavigate={handleNavigation}
                             error={error}
                             targetLanguage={targetLanguage}
@@ -202,14 +223,22 @@ const App: React.FC = () => {
                             isLoadingWords={isLoadingWords}
                             proficiencyLevel={proficiencyLevel}
                             userName={userName || 'Guest'}
+                            lastRecording={pastRecordings[0]}
                         />;
         }
     };
 
     return (
-        <div className="bg-lingo-card-bg max-w-sm mx-auto h-dvh flex flex-col font-sans shadow-2xl sm:rounded-xl sm:my-8 sm:h-[90vh] sm:overflow-hidden">
+        <AppShell
+            screen={screen}
+            onNavigate={handleNavigation}
+            userName={userName || 'Guest'}
+            targetLanguage={targetLanguage}
+            proficiency={proficiencyLevel}
+            recordings={pastRecordings}
+        >
             {renderScreen()}
-        </div>
+        </AppShell>
     );
 };
 

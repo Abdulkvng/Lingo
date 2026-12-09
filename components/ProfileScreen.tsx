@@ -1,120 +1,71 @@
-
-import React, { useMemo } from 'react';
-import Header from './Header';
+import React from 'react';
+import Header, { Page, Card, Eyebrow, delay } from './Header';
 import ProficiencySelector from './ProficiencySelector';
+import LanguageSelector from './LanguageSelector';
 import { ProficiencyLevel, Recording } from '../types';
 import { clearAllRecordingsFromDB } from '../services/db';
+import { dailyStreak, totalXp } from '../utils/stats';
 
 interface ProfileScreenProps {
   proficiency: ProficiencyLevel;
   setProficiency: (level: ProficiencyLevel) => void;
-  onBack: () => void;
+  targetLanguage: string;
+  onLanguageChange: (lang: string) => void;
   recordings: Recording[];
-  setRecordings: (recordings: Recording[]) => void; 
+  setRecordings: (recordings: Recording[]) => void;
   userName: string;
 }
 
-const ProfileScreen: React.FC<ProfileScreenProps> = ({ proficiency, setProficiency, onBack, recordings, setRecordings, userName }) => {
-
-  const totalSessions = recordings.length;
-  
-  const totalXp = useMemo(() => recordings.reduce((acc, rec) => {
-      const base = Math.round(rec.feedback.overallScore);
-      const bonus = rec.feedback.challengeWordsUsed.filter(w => w.used).length * 5;
-      return acc + base + bonus;
-  }, 0), [recordings]);
-
-  const dailyStreak = useMemo(() => {
-    if (recordings.length === 0) return 0;
-
-    // Get unique dates (midnight timestamp)
-    const sortedDates = [...new Set(recordings.map(r => {
-        const d = new Date(r.id);
-        return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    }))].sort((a, b) => b - a);
-
-    if (sortedDates.length === 0) return 0;
-
-    const today = new Date();
-    const todayTime = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-    const yesterdayTime = todayTime - 86400000;
-
-    let streak = 0;
-    let currentCheck = todayTime;
-
-    // If no recording today, check if there was one yesterday to keep streak alive.
-    // If neither, streak is broken (0), unless the most recent one IS today.
-    if (!sortedDates.includes(todayTime)) {
-        if (sortedDates.includes(yesterdayTime)) {
-            currentCheck = yesterdayTime;
-        } else {
-            return 0;
-        }
-    }
-
-    // Count backwards
-    while (sortedDates.includes(currentCheck)) {
-        streak++;
-        currentCheck -= 86400000; // Subtract one day in milliseconds
-    }
-
-    return streak;
-  }, [recordings]);
+const ProfileScreen: React.FC<ProfileScreenProps> = ({ proficiency, setProficiency, targetLanguage, onLanguageChange, recordings, setRecordings, userName }) => {
+  const stats = [
+    ['Day streak', dailyStreak(recordings)],
+    ['Total xp', totalXp(recordings)],
+    ['Sessions', recordings.length],
+  ] as const;
 
   const handleClearHistory = async () => {
     if (window.confirm("Are you sure you want to delete all your practice history? This action cannot be undone.")) {
-        await clearAllRecordingsFromDB();
-        setRecordings([]);
+      await clearAllRecordingsFromDB();
+      setRecordings([]);
     }
-  }
+  };
 
   return (
-    <div className="flex flex-col h-full bg-lingo-bg">
-      <Header title="My Profile" onBack={onBack} />
-      <div className="flex-grow flex flex-col p-6 overflow-y-auto">
-        
-        <div className="mb-8">
-             <h1 className="text-3xl font-bold text-lingo-text">{userName}</h1>
-             <p className="text-lingo-text-secondary mt-1">Keep up the great work!</p>
-        </div>
+    <Page>
+      <Header eyebrow="Profile" title={userName} />
 
-        <div className="mb-8">
-            <h2 className="text-sm font-bold text-lingo-text-secondary uppercase tracking-wider mb-2">My Level</h2>
-            <ProficiencySelector selectedLevel={proficiency} onLevelChange={setProficiency} />
-        </div>
+      <div className="grid gap-5 lg:gap-6 lg:grid-cols-2 items-start">
+        <Card className="rise p-5 sm:p-6" style={delay(2)}>
+          <Eyebrow className="mb-3">Language</Eyebrow>
+          <LanguageSelector selectedLanguage={targetLanguage} onLanguageChange={onLanguageChange} />
+          <Eyebrow className="mt-6 mb-3">Level</Eyebrow>
+          <ProficiencySelector selectedLevel={proficiency} onLevelChange={setProficiency} />
+          <p className="mt-3 text-sm text-muted">Challenge words and scoring adjust to the level you pick.</p>
+        </Card>
 
-        <div className="mb-8">
-            <h2 className="text-sm font-bold text-lingo-text-secondary uppercase tracking-wider mb-2">Statistics</h2>
-            <div className="grid grid-cols-2 gap-4">
-                <div className="bg-white p-4 rounded-xl border border-border-gray text-center flex flex-col items-center justify-center">
-                    <p className="text-3xl font-bold text-lingo-red mb-1">🔥 {dailyStreak}</p>
-                    <p className="text-xs font-bold text-lingo-text-secondary uppercase tracking-wider">Day Streak</p>
-                </div>
-                 <div className="bg-white p-4 rounded-xl border border-border-gray text-center flex flex-col items-center justify-center">
-                    <p className="text-3xl font-bold text-accent-xp mb-1">⭐ {totalXp}</p>
-                    <p className="text-xs font-bold text-lingo-text-secondary uppercase tracking-wider">Total XP</p>
-                </div>
-                <div className="bg-white p-4 rounded-xl border border-border-gray text-center col-span-2 flex items-center justify-between px-8">
-                    <span className="text-sm font-bold text-lingo-text-secondary uppercase tracking-wider">Total Sessions</span>
-                    <span className="text-2xl font-bold text-lingo-blue">{totalSessions}</span>
-                </div>
-            </div>
-        </div>
+        <div className="flex flex-col gap-5 lg:gap-6">
+          <dl className="rise grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-paper-line bg-paper-line" style={delay(3)}>
+            {stats.map(([label, value]) => (
+              <div key={label} className="bg-paper-raised p-5">
+                <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">{label}</dt>
+                <dd className="mt-1 font-display text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
 
-        <div className="flex-grow"></div>
-
-        <div>
-             <h2 className="text-sm font-bold text-lingo-text-secondary uppercase tracking-wider mb-2">Account</h2>
+          <Card className="rise p-5 sm:p-6" style={delay(4)}>
+            <Eyebrow className="mb-3">Data</Eyebrow>
+            <p className="text-sm text-muted">Your practice history is saved in this browser.</p>
             <button
-                onClick={handleClearHistory}
-                className="w-full text-center py-3 px-4 text-lingo-red bg-lingo-red/10 rounded-xl hover:bg-lingo-red/20 transition-colors font-semibold"
+              onClick={handleClearHistory}
+              className="btn mt-4 rounded-xl border border-signal/40 px-4 py-3 font-semibold text-signal-dark hover:bg-signal-wash"
             >
-                Clear Practice History
+              Clear practice history
             </button>
+          </Card>
         </div>
-
       </div>
-    </div>
+    </Page>
   );
 };
 

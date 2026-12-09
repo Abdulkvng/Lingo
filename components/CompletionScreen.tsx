@@ -1,54 +1,51 @@
 import React from 'react';
 import { AIFeedback } from '../types';
-import Header from './Header';
+import { Page, Eyebrow, BUTTON, Arrow, delay } from './Header';
+import DitherCanvas, { dunes } from './DitherCanvas';
+import { useCountUp } from '../hooks/motion';
 
 interface CompletionScreenProps {
   feedback: AIFeedback;
   onContinue: () => void;
 }
 
+const COLORS: [string, string] = ['#16150F', '#FF4D1F'];
+
 const CompletionScreen: React.FC<CompletionScreenProps> = ({ feedback, onContinue }) => {
   const baseScore = Math.round(feedback.overallScore);
   const bonusXp = feedback.challengeWordsUsed.filter(w => w.used).length * 5; // 5 XP per word
   const totalXp = baseScore + bonusXp;
+  const shown = useCountUp(totalXp, 1500, 300);
 
   return (
-    <div className="flex flex-col h-full bg-lingo-card-bg">
-      <Header title="Lingo" />
-      <div className="flex-grow flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-24 h-24 rounded-full bg-score-pronunciation/20 flex items-center justify-center mb-6">
-            <svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#34C759" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+    <Page className="max-w-3xl">
+      <section className="rise relative overflow-hidden rounded-2xl bg-ink text-paper">
+        <DitherCanvas field={dunes} colors={COLORS} cell={4} fps={20} className="absolute inset-x-0 bottom-0 w-full h-[55%]" />
+        <div className="relative p-7 sm:p-10 pb-44 sm:pb-56">
+          <Eyebrow className="text-paper/55">Session complete</Eyebrow>
+          <p className="mt-4 font-display text-[40px] sm:text-[56px] leading-[0.95] font-extrabold tracking-[-0.04em]">Nice work.<br />That's one more.</p>
+          <div className="mt-8 flex items-end gap-3">
+            <span className="font-display text-7xl sm:text-8xl font-extrabold tracking-[-0.05em] tabular-nums text-signal">+{shown}</span>
+            <span className="pb-3 font-mono text-sm text-paper/55">xp</span>
+          </div>
         </div>
-        <h2 className="text-3xl font-bold text-lingo-text mb-2">Session Complete!</h2>
-        <p className="text-lingo-text-secondary">Great work today.</p>
-        
-        <div className="w-full max-w-xs mt-12 bg-lingo-bg p-4 rounded-2xl">
-            <div className="flex justify-between items-end">
-                <p className="text-lingo-text-secondary font-bold text-sm">BASE XP</p>
-                <p className="text-xl font-bold text-lingo-text">{baseScore}</p>
-            </div>
-            <div className="flex justify-between items-end mt-2">
-                <p className="text-accent-challenge font-bold text-sm">CHALLENGE BONUS</p>
-                <p className="text-xl font-bold text-accent-challenge">+{bonusXp}</p>
-            </div>
-            <div className="border-t border-border-gray my-3"></div>
-            <div className="flex justify-between items-end">
-                <p className="text-lingo-text-secondary font-bold text-sm">TOTAL XP</p>
-                <p className="text-3xl font-bold text-accent-xp">
-                    <span role="img" aria-label="star">⭐</span> {totalXp}
-                </p>
-            </div>
+      </section>
+
+      <dl className="rise mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-paper-line bg-paper-line" style={delay(2)}>
+        <div className="bg-paper-raised p-5">
+          <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">Base xp</dt>
+          <dd className="mt-1 font-display text-3xl font-bold">{baseScore}</dd>
         </div>
-      </div>
-      <div className="p-6 border-t border-border-gray">
-        <button
-          onClick={onContinue}
-          className="w-full bg-lingo-blue text-white font-bold py-4 px-4 rounded-xl hover:bg-lingo-blue-dark transition-colors text-lg"
-        >
-          Done
-        </button>
-      </div>
-    </div>
+        <div className="bg-paper-raised p-5">
+          <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">Challenge bonus</dt>
+          <dd className="mt-1 font-display text-3xl font-bold">+{bonusXp}</dd>
+        </div>
+      </dl>
+
+      <button onClick={onContinue} className={`${BUTTON.primary} rise mt-5 w-full sm:w-auto`} style={delay(3)}>
+        Done <Arrow />
+      </button>
+    </Page>
   );
 };
 

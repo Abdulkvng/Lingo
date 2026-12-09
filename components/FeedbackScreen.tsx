@@ -1,77 +1,100 @@
 import React from 'react';
 import { AIFeedback } from '../types';
-import Header from './Header';
+import Header, { Page, Card, Eyebrow, BUTTON, Arrow, delay } from './Header';
 import ScoreCard from './ScoreCard';
 import ChallengeWordsCard from './ChallengeWordsCard';
 import RadarChart from './RadarChart';
+import { useCountUp } from '../hooks/motion';
 
 interface FeedbackScreenProps {
   feedback: AIFeedback;
   transcription: string;
   onContinue: () => void;
   onRetry: () => void;
+  prompt?: string;
+  eyebrow?: string;
+  continueLabel?: string;
+  retryLabel?: string;
 }
 
-const FeedbackScreen: React.FC<FeedbackScreenProps> = ({ feedback, transcription, onContinue, onRetry }) => {
+const verdict = (score: number) =>
+  score >= 85 ? 'Excellent' : score >= 70 ? 'Strong' : score >= 55 ? 'Getting there' : 'Keep practicing';
+
+const SKILL_ROWS = [
+  ['Grammar', 'grammar'],
+  ['Pronunciation', 'pronunciation'],
+  ['Fluency', 'fluency'],
+  ['Vocabulary', 'vocabulary'],
+  ['Clarity', 'clarity'],
+] as const;
+
+const FeedbackScreen: React.FC<FeedbackScreenProps> = ({
+  feedback,
+  transcription,
+  onContinue,
+  onRetry,
+  prompt,
+  eyebrow = 'Your feedback',
+  continueLabel = 'Continue',
+  retryLabel = 'Try again',
+}) => {
+  const overall = Math.round(feedback.overallScore);
+  const shown = useCountUp(overall, 1400, 150);
+
   return (
-    <div className="flex flex-col h-full bg-lingo-bg">
-      <Header title="Your Feedback" onBack={onRetry}/>
-      <div className="flex-grow p-4 overflow-y-auto">
-        
-        <div className="p-4 bg-white rounded-2xl border border-border-gray">
-          <h3 className="text-center font-bold text-lg text-lingo-text mb-2">Performance Snapshot</h3>
-          <div className="w-full h-64 mx-auto">
+    <Page>
+      <Header
+        eyebrow={eyebrow}
+        title={prompt ?? 'How you did'}
+        onBack={onRetry}
+        backLabel={retryLabel}
+        actions={
+          <button onClick={onContinue} className={`${BUTTON.primary} hidden lg:inline-flex`}>{continueLabel} <Arrow /></button>
+        }
+      />
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-6 items-start">
+        {/* Score + radar */}
+        <section className="rise rounded-2xl bg-ink text-paper p-6 sm:p-7 lg:sticky lg:top-6" style={delay(2)}>
+          <Eyebrow className="text-paper/55">Overall</Eyebrow>
+          <div className="mt-2 flex items-end gap-3">
+            <span className="font-display text-[96px] leading-[0.85] font-extrabold tracking-[-0.05em] tabular-nums">{shown}</span>
+            <span className="pb-2 font-mono text-sm text-paper/55">/ 100</span>
+          </div>
+          <p className="mt-3 inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-signal">
+            <span className="w-1.5 h-1.5 rounded-full bg-signal" />{verdict(overall)}
+          </p>
+          <div className="mt-4 h-64 sm:h-72 -mx-2">
             <RadarChart feedback={feedback} />
           </div>
-        </div>
-        
-        <div className="my-4 p-4 bg-lingo-card-bg rounded-2xl border border-border-gray">
-            <h3 className="font-bold text-lingo-text mb-2">Your response:</h3>
-            <p className="text-lingo-text-secondary italic">"{transcription}"</p>
-        </div>
+        </section>
 
-        <ChallengeWordsCard words={feedback.challengeWordsUsed} />
+        <div className="flex flex-col gap-5 lg:gap-6 min-w-0">
+          <Card className="rise p-5 sm:p-6" style={delay(3)}>
+            <Eyebrow>What you said</Eyebrow>
+            <blockquote className="mt-3 font-display text-xl sm:text-2xl leading-snug tracking-[-0.015em]">
+              “{transcription}”
+            </blockquote>
+          </Card>
 
-        <ScoreCard 
-          title="Grammar" 
-          score={feedback.grammar.score} 
-          feedback={feedback.grammar.feedback} 
-          color="#score-grammar"
-        />
-        <ScoreCard 
-          title="Pronunciation" 
-          score={feedback.pronunciation.score} 
-          feedback={feedback.pronunciation.feedback} 
-          color="#score-pronunciation"
-        />
-        <ScoreCard 
-          title="Fluency" 
-          score={feedback.fluency.score} 
-          feedback={feedback.fluency.feedback} 
-          color="#score-fluency"
-        />
-        <ScoreCard 
-          title="Vocabulary" 
-          score={feedback.vocabulary.score} 
-          feedback={feedback.vocabulary.feedback} 
-          color="#score-vocabulary"
-        />
-        <ScoreCard 
-          title="Clarity" 
-          score={feedback.clarity.score} 
-          feedback={feedback.clarity.feedback} 
-          color="#score-clarity"
-        />
+          <Card className="rise p-5 sm:p-6" style={delay(4)}>
+            <Eyebrow className="mb-5">Breakdown</Eyebrow>
+            <div className="divide-y divide-paper-line">
+              {SKILL_ROWS.map(([title, key], i) => (
+                <ScoreCard key={key} title={title} score={feedback[key].score} feedback={feedback[key].feedback} index={i} />
+              ))}
+            </div>
+          </Card>
+
+          <ChallengeWordsCard words={feedback.challengeWordsUsed} />
+        </div>
       </div>
-      <div className="p-4 border-t border-border-gray bg-lingo-card-bg">
-        <button
-          onClick={onContinue}
-          className="w-full bg-lingo-blue text-white font-bold py-3 px-4 rounded-xl hover:bg-lingo-blue-dark transition-colors text-lg"
-        >
-          Continue
-        </button>
+
+      {/* Phone/tablet: pinned action */}
+      <div className="lg:hidden sticky bottom-0 -mx-5 sm:-mx-8 -mb-7 px-5 sm:px-8 pb-4 pt-8 bg-gradient-to-t from-paper via-paper/95 to-transparent pointer-events-none">
+        <button onClick={onContinue} className={`${BUTTON.primary} w-full pointer-events-auto`}>{continueLabel} <Arrow /></button>
       </div>
-    </div>
+    </Page>
   );
 };
 

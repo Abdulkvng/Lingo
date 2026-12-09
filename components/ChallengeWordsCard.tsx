@@ -1,39 +1,38 @@
 import React from 'react';
 import { ChallengeWordFeedback } from '../types';
+import { Card, Eyebrow, delay } from './Header';
 
 interface ChallengeWordsCardProps {
-    words: ChallengeWordFeedback[];
+  words: ChallengeWordFeedback[];
 }
 
-const CheckIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="text-score-pronunciation flex-shrink-0"><path d="M20 6 9 17l-5-5"/></svg>
-);
-
-const CrossIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="text-lingo-text-secondary/30 flex-shrink-0"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-);
-
 const ChallengeWordsCard: React.FC<ChallengeWordsCardProps> = ({ words }) => {
-    if (!words || words.length === 0) {
-        return null;
-    }
+  if (!words || words.length === 0) {
+    return null;
+  }
+  const used = words.filter(w => w.used).length;
 
-    return (
-        <div className="bg-lingo-card-bg p-4 rounded-2xl border border-border-gray mb-4">
-            <h3 className="font-bold text-lg text-lingo-text mb-3">Challenge Words</h3>
-            <ul className="space-y-3">
-                {words.map(({ word, used, feedback }) => (
-                    <li key={word} className="flex items-start space-x-3">
-                        {used ? <CheckIcon /> : <CrossIcon />}
-                        <div>
-                            <p className="text-lingo-text font-semibold">{word}</p>
-                            <p className="text-sm text-lingo-text-secondary">{feedback}</p>
-                        </div>
-                    </li>
-                ))}
-            </ul>
-        </div>
-    );
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="flex items-center justify-between">
+        <Eyebrow>Challenge words</Eyebrow>
+        <span className="font-mono text-xs text-muted">{used}/{words.length} used · +{used * 5} xp</span>
+      </div>
+      <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+        {words.map(({ word, used, feedback }, i) => (
+          <li key={word} className="rise flex gap-3" style={delay(i + 2)}>
+            <span className={`mt-0.5 w-5 h-5 flex-shrink-0 rounded-full grid place-items-center text-[11px] font-bold ${used ? 'bg-ink text-paper' : 'border border-paper-line text-muted'}`} aria-label={used ? 'used' : 'not used'}>
+              {used ? '✓' : '–'}
+            </span>
+            <div className="min-w-0">
+              <p className={`font-mono text-sm ${used ? '' : 'text-muted line-through decoration-signal/60'}`}>{word}</p>
+              <p className="text-sm text-muted mt-0.5">{feedback}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
 };
 
 export default ChallengeWordsCard;
