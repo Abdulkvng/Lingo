@@ -18,8 +18,8 @@ const url = (args.url ?? "https://lingo-kvng.vercel.app") + "/api/gemini";
 const repeats = Number(args.repeats ?? 3);
 const providers = (args.providers ?? "gemini,groq").split(",");
 const label = args.label ?? "run";
-const token = process.env.LINGO_ADMIN_TOKEN
-    ?? execFileSync("security", ["find-generic-password", "-a", "lingo", "-s", "lingo-admin-token", "-w"]).toString().trim();
+const token = process.env.LINGO_ADMIN_TOKEN ||
+    execFileSync("security", ["find-generic-password", "-a", "lingo", "-s", "lingo-admin-token", "-w"]).toString().trim();
 
 let clips = JSON.parse(readFileSync(join(here, "clips.json"), "utf8"));
 if (args.clips) clips = clips.filter(clip => args.clips.split(",").includes(clip.id));
