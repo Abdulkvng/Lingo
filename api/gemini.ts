@@ -130,7 +130,7 @@ Rules:
 const feedbackItemSchema = {
     type: "object",
     properties: {
-        score: { type: "number", description: "Strict score from 1 to 100." },
+        score: { type: "number", description: "Score from 0 to 100 in steps of 5." },
         feedback: { type: "string", description: "1-2 short, constructive bullet points." }
     },
     required: ["score", "feedback"],
@@ -164,9 +164,17 @@ const feedbackSchema = {
 
 const evaluationSchema = {
     type: "object",
-    properties: { transcription: { type: "string", description: "The verbatim transcription." }, feedback: feedbackSchema },
+    properties: { transcription: { type: "string", description: "Exactly what was said, word for word. Empty when there is no speech; never invent or complete words." }, feedback: feedbackSchema },
     required: ["transcription", "feedback"],
     additionalProperties: false,
+};
+
+// What a strong answer looks like at each level, so a short, correct Beginner answer isn't
+// measured against a native speaker.
+const LEVEL_EXPECTATIONS: Record<ProficiencyLevel, string> = {
+    Beginner: "a few short, correct sentences in the present tense with everyday words",
+    Intermediate: "several connected sentences using more than one tense, linking words and topic vocabulary, with only occasional slips",
+    Expert: "a natural, well-organised answer with varied structures and precise, idiomatic vocabulary",
 };
 
 const evaluateSpeech = async (
@@ -179,33 +187,35 @@ const evaluateSpeech = async (
     userName: string,
     trace: Trace
 ): Promise<{ transcription: string; feedback: AIFeedback }> => {
-    const system = `You are 'Lingo', a strict but helpful language examiner. You are evaluating ${userName}, a ${proficiency} level learner of ${targetLanguage}.
+    const system = (pronunciation: string) => `You are 'Lingo', a fair and consistent language examiner. ${userName} is a ${proficiency} learner of ${targetLanguage} answering the prompt: "${dailyPrompt}".
+A strong ${proficiency} answer is ${LEVEL_EXPECTATIONS[proficiency]}. Judge against that, not against a native speaker.
 
-**SCORING RUBRIC (STRICT):**
+LANGUAGE
+- Only judge words actually spoken. If the recording has no speech, every skill is 0.
+- Report the main language actually spoken as spokenLanguage, and the percent of the words that were in ${targetLanguage} as targetLanguageShare (100 = all ${targetLanguage}, 0 = none).
+- Score the skills only on the ${targetLanguage} part, as if the rest had not been said. Don't lower them for the part in another language, or for the answer being mixed: Lingo multiplies every score by targetLanguageShare afterwards, so lowering them yourself would count it twice. If nothing was said in ${targetLanguage}, every skill is 0.
 
-0. **LANGUAGE (CRITICAL):**
-   - The answer MUST be spoken in ${targetLanguage}. Report the language actually spoken as spokenLanguage and the percent of the answer in ${targetLanguage} as targetLanguageShare.
-   - Score grammar, pronunciation, fluency and vocabulary ONLY on what was said in ${targetLanguage}. Speech in any other language earns nothing, however good it is.
+SCORES
+Give every skill a whole number from 0 to 100 in steps of 5, using these anchors:
+- 90-100: excellent for the level; nothing a teacher would correct. If you would not correct anything, score at least 90.
+- 75-85: good; a few small slips that don't affect meaning.
+- 55-70: understandable, but with repeated errors (agreement, conjugation, word order) or a very limited range.
+- 30-50: hard to follow; frequent errors, broken phrases, or words that don't form sentences.
+- 0-25: almost nothing to judge: silence, a word or two, or word salad.
 
-1. **PROMPT ALIGNMENT (CRITICAL):**
-   - The user MUST answer the prompt: "${dailyPrompt}".
-   - If the user speaks about something else, the **Clarity** score must be **< 40** and **Overall Score** must be **< 50**. No exceptions.
+SKILLS
+- grammar: verb forms, agreement, word order and sentence logic. Word salad is at most 25.
+- pronunciation: ${pronunciation}
+- fluency: smooth, connected speech of a reasonable length for the level. A word or two is at most 20.
+- vocabulary: range and precision of words for the topic and level.
+- clarity: how clearly and completely the answer addresses the prompt. A different topic is at most 35. Answering only part of the prompt is at most 75. A greeting or a one-word answer is at most 20.
+- overallScore: the average of the five skills.
 
-2. **GRAMMAR & LOGIC:**
-   - Analyze sentence structure rigorously. 
-   - If sentences do not make logical sense (word salad), **Grammar** score is < 30.
-   - **Score Guide:**
-     - 90-100: Perfect native-like usage.
-     - 70-89: Understandable but with errors.
-     - < 60: Major errors that impede understanding.
+Also check which of these challenge words ${userName} used: [${challengeWords.join(', ')}].
 
-3. **Overall Score:** Must be the exact average of the 5 sub-categories.
+Feedback: one or two short, direct points per skill. Address ${userName} by name occasionally if it feels natural.`;
 
-4. **Challenge Words:** Check if ${userName} used: [${challengeWords.join(', ')}].
-
-5. **Feedback Style:** Be direct. Address ${userName} by name occasionally in the feedback text if it feels natural.`;
-
-    const gemini = await askGemini(system, [
+    const gemini = await askGemini(system("how easily a native listener would understand the sounds, stress and rhythm."), [
         { inlineData: { mimeType, data: audioData } },
         { text: `Evaluate this audio response to the prompt: "${dailyPrompt}".` },
     ], evaluationSchema, trace);
@@ -218,7 +228,9 @@ const evaluateSpeech = async (
             const transcription = await transcribe(provider, audioData, mimeType);
             const json = await chat(
                 provider,
-                `${system}\n\nYou only have an automatic transcript, not the audio. Judge pronunciation from it: misheard, garbled or wrong-language words usually mean unclear pronunciation.`,
+                // Whisper writes clear speech out cleanly, so a clean transcript is the best
+                // evidence of clear pronunciation this path has.
+                system("you only have an automatic transcript, not the audio. If the transcript is clean, correct text, score pronunciation the same as fluency; lower it only for words that look misheard or garbled."),
                 `Evaluate this response to the prompt: "${dailyPrompt}".\n\nTranscript:\n${transcription}`,
                 feedbackSchema,
             );
@@ -232,16 +244,19 @@ const evaluateSpeech = async (
 };
 
 // The models don't reliably follow the rubric's math, so the scores are enforced here.
+// Each skill is snapped to a multiple of 5, as the rubric asks.
 // Every skill is scaled by the share of the answer spoken in the target language, so an
 // answer given entirely in another language scores 1 however fluent it was. The overall
-// score is the average of the five skills, capped below 50 when the answer is off-topic.
-const scoreOverall = (feedback: AIFeedback, targetLanguage: string) => {
-    const share = Math.min(Math.max(Number(feedback.targetLanguageShare) || 0, 0), 100);
+// score is the average of the five skills, capped below 50 when the answer is off-topic and
+// at 20 when it is under five words, which is too short to show any skill.
+const SHORT_ANSWER_WORDS = 5;
+const scoreOverall = (feedback: AIFeedback, targetLanguage: string, transcription: string) => {
+    const clamp = (value: unknown) => Math.min(Math.max(Number(value) || 0, 0), 100);
+    const share = clamp(feedback.targetLanguageShare);
     feedback.targetLanguageShare = share;
-    if (share < 100) {
-        for (const skill of [feedback.grammar, feedback.pronunciation, feedback.fluency, feedback.vocabulary, feedback.clarity]) {
-            skill.score = Math.max(1, Math.round((skill.score * share) / 100));
-        }
+    for (const skill of [feedback.grammar, feedback.pronunciation, feedback.fluency, feedback.vocabulary, feedback.clarity]) {
+        // The rubric asks for steps of 5; snapping here keeps a stray 87 from becoming noise.
+        skill.score = Math.max(1, Math.round((Math.round(clamp(skill.score) / 5) * 5 * share) / 100));
     }
     if (share < 50) {
         const spoken = feedback.spokenLanguage && feedback.spokenLanguage !== targetLanguage ? feedback.spokenLanguage : "another language";
@@ -249,7 +264,8 @@ const scoreOverall = (feedback: AIFeedback, targetLanguage: string) => {
     }
     const { grammar, pronunciation, fluency, vocabulary, clarity } = feedback;
     const average = Math.round((grammar.score + pronunciation.score + fluency.score + vocabulary.score + clarity.score) / 5);
-    feedback.overallScore = clarity.score < 40 ? Math.min(average, 49) : average;
+    const words = transcription.split(/\s+/).filter(Boolean).length;
+    feedback.overallScore = words < SHORT_ANSWER_WORDS ? Math.min(average, 20) : clarity.score < 40 ? Math.min(average, 49) : average;
 };
 
 const MAX_AUDIO_BASE64 = 4_000_000; // Vercel caps request bodies at 4.5 MB
@@ -317,7 +333,7 @@ export default async function handler(req: any, res: any) {
         }
         try {
             const result = await evaluateSpeech(body.audio, body.mimeType, body.targetLanguage, body.proficiency, body.prompt, words, text(body.userName, 60) ? body.userName : "User", trace);
-            scoreOverall(result.feedback, body.targetLanguage);
+            scoreOverall(result.feedback, body.targetLanguage, result.transcription ?? "");
             return reply(200, result as unknown as Json, {
                 audioKb,
                 overall: Math.round(result.feedback.overallScore),
