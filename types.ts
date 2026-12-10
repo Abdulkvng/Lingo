@@ -19,6 +19,8 @@ export interface AIFeedback {
   vocabulary: FeedbackItem;
   clarity: FeedbackItem;
   overallScore: number; // 1-100
+  spokenLanguage?: string;
+  targetLanguageShare?: number; // 0-100, percent of the answer in the target language
   challengeWordsUsed: ChallengeWordFeedback[];
 }
 

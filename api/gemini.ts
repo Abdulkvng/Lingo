@@ -115,6 +115,8 @@ const feedbackSchema = {
         vocabulary: feedbackItemSchema,
         clarity: { ...feedbackItemSchema, description: "Evaluation of how clear the speech was AND IF IT DIRECTLY ANSWERED THE PROMPT." },
         overallScore: { type: "number", description: "The mathematical average of the 5 sub-scores." },
+        spokenLanguage: { type: "string", description: "The main language the learner actually spoke, in English (e.g. \"English\")." },
+        targetLanguageShare: { type: "number", description: "Percent (0-100) of the spoken answer that was in the target language." },
         challengeWordsUsed: {
             type: "array",
             items: {
@@ -125,7 +127,7 @@ const feedbackSchema = {
             }
         }
     },
-    required: ["grammar", "pronunciation", "fluency", "vocabulary", "clarity", "overallScore", "challengeWordsUsed"],
+    required: ["grammar", "pronunciation", "fluency", "vocabulary", "clarity", "overallScore", "spokenLanguage", "targetLanguageShare", "challengeWordsUsed"],
     additionalProperties: false,
 };
 
@@ -148,6 +150,10 @@ const evaluateSpeech = async (
     const system = `You are 'Lingo', a strict but helpful language examiner. You are evaluating ${userName}, a ${proficiency} level learner of ${targetLanguage}.
 
 **SCORING RUBRIC (STRICT):**
+
+0. **LANGUAGE (CRITICAL):**
+   - The answer MUST be spoken in ${targetLanguage}. Report the language actually spoken as spokenLanguage and the percent of the answer in ${targetLanguage} as targetLanguageShare.
+   - Score grammar, pronunciation, fluency and vocabulary ONLY on what was said in ${targetLanguage}. Speech in any other language earns nothing, however good it is.
 
 1. **PROMPT ALIGNMENT (CRITICAL):**
    - The user MUST answer the prompt: "${dailyPrompt}".
@@ -190,9 +196,22 @@ const evaluateSpeech = async (
     }
 };
 
-// The models don't reliably follow the rubric's math, so the overall score is recomputed:
-// the average of the five skills, capped below 50 when the answer is off-topic (clarity < 40).
-const scoreOverall = (feedback: AIFeedback) => {
+// The models don't reliably follow the rubric's math, so the scores are enforced here.
+// Every skill is scaled by the share of the answer spoken in the target language, so an
+// answer given entirely in another language scores 1 however fluent it was. The overall
+// score is the average of the five skills, capped below 50 when the answer is off-topic.
+const scoreOverall = (feedback: AIFeedback, targetLanguage: string) => {
+    const share = Math.min(Math.max(Number(feedback.targetLanguageShare) || 0, 0), 100);
+    feedback.targetLanguageShare = share;
+    if (share < 100) {
+        for (const skill of [feedback.grammar, feedback.pronunciation, feedback.fluency, feedback.vocabulary, feedback.clarity]) {
+            skill.score = Math.max(1, Math.round((skill.score * share) / 100));
+        }
+    }
+    if (share < 50) {
+        const spoken = feedback.spokenLanguage && feedback.spokenLanguage !== targetLanguage ? feedback.spokenLanguage : "another language";
+        feedback.clarity.feedback = `Most of this answer was in ${spoken}, not ${targetLanguage}, so it can't score well. Try answering in ${targetLanguage}, even with simple words. ${feedback.clarity.feedback}`;
+    }
     const { grammar, pronunciation, fluency, vocabulary, clarity } = feedback;
     const average = Math.round((grammar.score + pronunciation.score + fluency.score + vocabulary.score + clarity.score) / 5);
     feedback.overallScore = clarity.score < 40 ? Math.min(average, 49) : average;
@@ -240,7 +259,7 @@ export default async function handler(req: any, res: any) {
         }
         try {
             const result = await evaluateSpeech(body.audio, body.mimeType, body.targetLanguage, body.proficiency, body.prompt, words, text(body.userName, 60) ? body.userName : "User");
-            scoreOverall(result.feedback);
+            scoreOverall(result.feedback, body.targetLanguage);
             return res.status(200).json(result);
         } catch (error) {
             usage.set(ip, Math.max(0, (usage.get(ip) ?? 1) - 1)); // a failed call shouldn't use up a recording
