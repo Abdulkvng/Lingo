@@ -103,8 +103,8 @@ async function load() {
     <section class="grid">
       <div class="card wide"><h2>Per day</h2>${chart(s.byDay)}</div>
       <div class="card"><h2>Countries</h2>${rows(s.countries, (r) => esc(country(r.country)), (r) => r.visitors)}</div>
-      <div class="card"><h2>Cities</h2>${rows(s.cities, (r) => `${esc(r.city)}${r.region ? ", " + esc(r.region) : ""} <span class="empty">${esc(r.country)}</span>`, (r) => r.visitors)}</div>
-      <div class="card"><h2>Devices</h2>${rows(s.devices, (r) => esc(r.device), (r) => r.visitors)}</div>
+      <div class="card"><h2>Cities</h2>${rows(s.cities, (r) => !r.city || r.city === "?" ? "Unknown" : `${esc(r.city)}${r.region && r.region !== "?" ? ", " + esc(r.region) : ""} <span class="empty">${esc(r.country)}</span>`, (r) => r.visitors)}</div>
+      <div class="card"><h2>Devices</h2>${rows(s.devices, (r) => !r.device || r.device === "?" ? "Unknown" : esc(r.device), (r) => r.visitors)}</div>
       <div class="card"><h2>Where visits came from</h2>${rows(s.referrers, (r) => esc(r.referrer), (r) => r.visits)}</div>
       <div class="card"><h2>Languages practised</h2>${rows(s.byLanguage, (r) => `${esc(r.target_language)} <span class="empty">avg ${r.avg_score}</span>`, (r) => r.scored)}</div>
       <div class="card"><h2>AI that answered</h2>${rows(s.byProvider, (r) => esc(r.provider), (r) => r.requests)}</div>
