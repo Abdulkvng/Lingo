@@ -1,7 +1,7 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { AIFeedback, ProficiencyLevel } from '../types';
-import { logEvent } from './_events.js';
+import { logEvent, requestContext } from './_events.js';
 
 // Runs as a Vercel function so the API keys stay on the server.
 // Every request tries the free providers first: each Gemini key (it hears the audio directly),
@@ -276,7 +276,8 @@ const text = (value: unknown, max: number) => typeof value === "string" && value
 export default async function handler(req: any, res: any) {
     const started = Date.now();
     const body = req.body ?? {};
-    const ip = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || "unknown";
+    const context = requestContext(req);
+    const ip = context.ip;
     const trace: Trace = {};
     // The owner can run evaluations: no daily cap, and optionally one provider only.
     const owner = !!process.env.ADMIN_TOKEN && req.headers.authorization === `Bearer ${process.env.ADMIN_TOKEN}`;
@@ -284,7 +285,7 @@ export default async function handler(req: any, res: any) {
     // Every response goes through here so it is logged with how long it took and who answered.
     const reply = async (status: number, payload: Json, extra: Partial<Parameters<typeof logEvent>[0]> = {}) => {
         await logEvent({
-            ip,
+            ...context,
             action: (owner ? "eval-" : "") + (typeof body.action === "string" ? body.action.slice(0, 20) : "unknown"),
             status,
             ms: Date.now() - started,

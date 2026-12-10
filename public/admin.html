@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Lingo · Owner dashboard</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  :root { --paper: #F3EFE7; --card: #FBF9F4; --ink: #16150F; --mute: #6E6A60; --line: #E2DCD0; --red: #FF4D1F; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+  h1 { font-size: 26px; letter-spacing: -.03em; margin: 0; }
+  h1 span { color: var(--red); }
+  .range { margin-left: auto; display: flex; gap: 6px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi, .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .kpi b { display: block; font-size: 30px; letter-spacing: -.03em; line-height: 1.1; }
+  .kpi small, .card h2 { color: var(--mute); font: 600 11px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .1em; text-transform: uppercase; }
+  .card h2 { margin: 0 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+  .wide { grid-column: 1 / -1; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 6px 0; border-top: 1px solid var(--line); vertical-align: middle; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; width: 56px; }
+  .bar { height: 6px; background: var(--red); border-radius: 3px; margin-top: 4px; opacity: .85; }
+  .empty { color: var(--mute); }
+  svg text { font: 11px ui-monospace, Menlo, monospace; fill: var(--mute); }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--mute); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  #login { max-width: 360px; margin: 18vh auto; }
+  #login input { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; background: var(--card); }
+  .error { color: #B42318; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const app = document.getElementById("app");
+const regionName = new Intl.DisplayNames(["en"], { type: "region" });
+const country = (code) => {
+  if (!code || code === "?") return "Unknown";
+  const flag = code.length === 2 ? String.fromCodePoint(...[...code.toUpperCase()].map((c) => 127397 + c.charCodeAt(0))) : "";
+  try { return `${flag} ${regionName.of(code.toUpperCase())}`; } catch { return code; }
+};
+const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let days = Number(localStorage.getItem("lingo-admin-days")) || 7;
+
+function login(message = "") {
+  app.innerHTML = `<form id="login" class="card"><h1>Lingo <span>owner</span></h1>
+    <p class="empty">Paste the admin token. It stays in this browser only.</p>
+    <input id="token" type="password" autocomplete="off" placeholder="Admin token" required>
+    <button class="on" type="submit">Open dashboard</button>
+    <p class="error">${esc(message)}</p></form>`;
+  document.getElementById("login").onsubmit = (event) => {
+    event.preventDefault();
+    localStorage.setItem("lingo-admin-token", document.getElementById("token").value.trim());
+    load();
+  };
+}
+
+function rows(list, label, value) {
+  if (!list.length) return `<p class="empty">Nothing yet.</p>`;
+  const max = Math.max(...list.map(value), 1);
+  return `<table>${list.map((row) => `<tr><td>${label(row)}<div class="bar" style="width:${(value(row) / max) * 100}%"></div></td><td class="n">${value(row)}</td></tr>`).join("")}</table>`;
+}
+
+function chart(byDay) {
+  if (!byDay.length) return `<p class="empty">No activity in this range.</p>`;
+  const width = 1000, height = 180, pad = 24, slot = (width - pad) / byDay.length, max = Math.max(...byDay.map((d) => Math.max(d.visitors, d.scored)), 1);
+  const bars = byDay.map((d, i) => {
+    const x = pad + i * slot, w = Math.max(slot * 0.36, 2), y = (v) => height - pad - (v / max) * (height - pad * 2);
+    return `<rect x="${x}" y="${y(d.visitors)}" width="${w}" height="${height - pad - y(d.visitors)}" fill="#16150F" rx="2"><title>${d.day}: ${d.visitors} visitors</title></rect>
+      <rect x="${x + w + 2}" y="${y(d.scored)}" width="${w}" height="${height - pad - y(d.scored)}" fill="#FF4D1F" rx="2"><title>${d.day}: ${d.scored} scored</title></rect>
+      ${byDay.length <= 31 ? `<text x="${x}" y="${height - 6}">${d.day.slice(5)}</text>` : ""}`;
+  }).join("");
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="Visitors and scored recordings per day"><text x="0" y="14">${max}</text>${bars}</svg>
+    <div class="legend"><span><i style="background:#16150F"></i>Visitors</span><span><i style="background:#FF4D1F"></i>Scored recordings</span></div>`;
+}
+
+async function load() {
+  const token = localStorage.getItem("lingo-admin-token");
+  if (!token) return login();
+  const response = await fetch(`/api/stats?days=${days}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (response.status === 401) { localStorage.removeItem("lingo-admin-token"); return login("That token didn't work."); }
+  if (!response.ok) { app.innerHTML = `<p class="error">The report failed to load (${response.status}).</p>`; return; }
+  const s = await response.json(), t = s.totals;
+  const kpi = (value, label) => `<div class="kpi"><b>${value ?? "–"}</b><small>${label}</small></div>`;
+  app.innerHTML = `
+    <header><h1>Lingo <span>owner</span></h1>
+      <div class="range">${[1, 7, 30, 90].map((d) => `<button data-days="${d}" class="${d === days ? "on" : ""}">${d === 1 ? "24 h" : d + " days"}</button>`).join("")}
+      <button id="logout" title="Forget the token in this browser">Sign out</button></div></header>
+    <section class="kpis">
+      ${kpi(t.visitors, "Visitors")}${kpi(t.visitors_today, "Visitors, last 24 h")}${kpi(t.visitors_all_time, "Visitors, all time")}
+      ${kpi(t.visits, "Visits")}${kpi(t.recorders, "People who recorded")}${kpi(t.scored, "Scored recordings")}
+      ${kpi(t.avg_score, "Average score")}${kpi(t.avg_scoring_ms ? (t.avg_scoring_ms / 1000).toFixed(1) + " s" : null, "Scoring time")}
+      ${kpi(t.hit_daily_cap, "Hit daily limit")}${kpi(t.failed, "Failed requests")}
+    </section>
+    <section class="grid">
+      <div class="card wide"><h2>Per day</h2>${chart(s.byDay)}</div>
+      <div class="card"><h2>Countries</h2>${rows(s.countries, (r) => esc(country(r.country)), (r) => r.visitors)}</div>
+      <div class="card"><h2>Cities</h2>${rows(s.cities, (r) => `${esc(r.city)}${r.region ? ", " + esc(r.region) : ""} <span class="empty">${esc(r.country)}</span>`, (r) => r.visitors)}</div>
+      <div class="card"><h2>Devices</h2>${rows(s.devices, (r) => esc(r.device), (r) => r.visitors)}</div>
+      <div class="card"><h2>Where visits came from</h2>${rows(s.referrers, (r) => esc(r.referrer), (r) => r.visits)}</div>
+      <div class="card"><h2>Languages practised</h2>${rows(s.byLanguage, (r) => `${esc(r.target_language)} <span class="empty">avg ${r.avg_score}</span>`, (r) => r.scored)}</div>
+      <div class="card"><h2>AI that answered</h2>${rows(s.byProvider, (r) => esc(r.provider), (r) => r.requests)}</div>
+      <div class="card"><h2>Answered in the wrong language</h2>${rows(s.wrongLanguage, (r) => `Spoke ${esc(r.spoken_language)}`, (r) => r.answers)}</div>
+      <div class="card"><h2>Errors</h2>${rows(s.errors, (r) => esc(r.error), (r) => r.times)}</div>
+    </section>`;
+  app.querySelectorAll("[data-days]").forEach((b) => b.onclick = () => { days = Number(b.dataset.days); localStorage.setItem("lingo-admin-days", days); load(); });
+  document.getElementById("logout").onclick = () => { localStorage.removeItem("lingo-admin-token"); login(); };
+}
+load();
+</script>
+</body>
+</html>
