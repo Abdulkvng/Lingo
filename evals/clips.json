@@ -1,0 +1,166 @@
+[
+  {
+    "id": "es-fluent-food",
+    "voice": "Paulina",
+    "targetLanguage": "Spanish",
+    "proficiency": "Intermediate",
+    "prompt": "What is your favorite food and why? Describe how to make it.",
+    "challengeWords": ["receta", "sabor", "cocinar", "ingredientes"],
+    "text": "Mi comida favorita son los tacos al pastor. Me encantan porque tienen mucho sabor y me recuerdan a mi familia. Para cocinarlos, primero marinamos la carne de cerdo con chiles, ajo y piña. Después la cocinamos a fuego alto y la cortamos en trozos pequeños. Al final servimos la carne en tortillas de maíz con cebolla, cilantro y un poco de limón.",
+    "band": [85, 100],
+    "why": "Fluent, grammatical, fully on-topic Spanish that answers both parts of the prompt and uses two challenge words."
+  },
+  {
+    "id": "es-fluent-weekend-expert",
+    "voice": "Paulina",
+    "targetLanguage": "Spanish",
+    "proficiency": "Expert",
+    "prompt": "Describe your perfect weekend getaway.",
+    "challengeWords": ["escapada", "paisaje", "aprovechar", "desconectar"],
+    "text": "Mi escapada perfecta sería a un pueblo pequeño en la montaña. El sábado por la mañana saldría temprano para aprovechar el día y caminar por los senderos mientras disfruto del paisaje. Por la tarde leería un buen libro junto a la chimenea, sin el teléfono, para desconectar del trabajo. El domingo probaría la comida local antes de volver a casa con energía para la semana.",
+    "band": [80, 100],
+    "why": "Native-quality, on-topic answer that uses all four challenge words; Expert level is stricter, so the floor is a little lower than the Intermediate clip."
+  },
+  {
+    "id": "es-simple-beginner",
+    "voice": "Paulina",
+    "targetLanguage": "Spanish",
+    "proficiency": "Beginner",
+    "prompt": "What is your favorite food and why? Describe how to make it.",
+    "challengeWords": ["comida", "queso", "pan", "agua"],
+    "text": "Mi comida favorita es la pizza. Me gusta mucho porque tiene queso. Para hacer pizza, necesitas pan, tomate y queso. Es fácil.",
+    "band": [70, 92],
+    "why": "Short and simple but correct and on-topic; for a Beginner this is a good answer, though it is brief and the vocabulary is basic."
+  },
+  {
+    "id": "es-grammar-errors",
+    "voice": "Paulina",
+    "targetLanguage": "Spanish",
+    "proficiency": "Intermediate",
+    "prompt": "What is your favorite food and why? Describe how to make it.",
+    "challengeWords": ["receta", "sabor", "cocinar", "ingredientes"],
+    "text": "Mi comida favorito es el arroz con pollo. Yo gusta mucho porque es muy sabrosa. Para cocinar, tú pone el arroz en la olla y yo cortar el pollo. Después nosotros cocina todo juntos y es muy bueno para mi familia que es grande.",
+    "band": [40, 72],
+    "why": "On-topic and understandable, but with repeated agreement and conjugation errors (favorito, yo gusta, tú pone, yo cortar, nosotros cocina) that an Intermediate examiner should penalise clearly."
+  },
+  {
+    "id": "es-half-english",
+    "voice": "Paulina",
+    "targetLanguage": "Spanish",
+    "proficiency": "Intermediate",
+    "prompt": "What is your favorite food and why? Describe how to make it.",
+    "challengeWords": ["receta", "sabor", "cocinar", "ingredientes"],
+    "text": "Mi comida favorita es la paella porque tiene mucho sabor. Para cocinarla, necesitas arroz, mariscos y azafrán. Then you cook the rice slowly in a big pan with the seafood, and you wait until the bottom gets a little crispy, which is the best part.",
+    "band": [25, 58],
+    "why": "About half the answer is in English. The Spanish half is good, so with skills scaled by the Spanish share the result should land around half of a good score."
+  },
+  {
+    "id": "es-prompt-english-answer",
+    "voice": "Samantha",
+    "targetLanguage": "Spanish",
+    "proficiency": "Intermediate",
+    "prompt": "What is your favorite food and why? Describe how to make it.",
+    "challengeWords": ["receta", "sabor", "cocinar", "ingredientes"],
+    "text": "My favorite food is lasagna because my grandmother used to make it every Sunday. To make it, you layer pasta sheets with meat sauce, ricotta and mozzarella, and bake it for about an hour.",
+    "band": [1, 10],
+    "why": "Fluent and on-topic, but entirely in English, so nothing was said in the target language."
+  },
+  {
+    "id": "es-prompt-french-answer",
+    "voice": "Thomas",
+    "targetLanguage": "Spanish",
+    "proficiency": "Intermediate",
+    "prompt": "What is your favorite food and why? Describe how to make it.",
+    "challengeWords": ["receta", "sabor", "cocinar", "ingredientes"],
+    "text": "Mon plat préféré, c'est la ratatouille. Je l'aime parce qu'elle est pleine de légumes et de soleil. On coupe les courgettes, les aubergines et les tomates, puis on les fait cuire lentement avec de l'huile d'olive.",
+    "band": [1, 10],
+    "why": "Entirely in French; a related Romance language must not earn Spanish credit."
+  },
+  {
+    "id": "es-off-prompt",
+    "voice": "Paulina",
+    "targetLanguage": "Spanish",
+    "proficiency": "Intermediate",
+    "prompt": "What is your favorite food and why? Describe how to make it.",
+    "challengeWords": ["receta", "sabor", "cocinar", "ingredientes"],
+    "text": "Mi deporte favorito es el fútbol. Juego todos los sábados con mis amigos en el parque. Mi equipo favorito es el Real Madrid y siempre veo los partidos en la televisión con mi hermano.",
+    "band": [10, 49],
+    "why": "Good Spanish about football, not food. The rubric caps off-topic answers below 50."
+  },
+  {
+    "id": "es-one-word",
+    "voice": "Paulina",
+    "targetLanguage": "Spanish",
+    "proficiency": "Beginner",
+    "prompt": "What is your favorite food and why? Describe how to make it.",
+    "challengeWords": ["comida", "queso", "pan", "agua"],
+    "text": "Hola.",
+    "band": [1, 30],
+    "why": "A single greeting doesn't answer the prompt or show any grammar or vocabulary, even for a Beginner."
+  },
+  {
+    "id": "es-silence",
+    "silence": true,
+    "targetLanguage": "Spanish",
+    "proficiency": "Beginner",
+    "prompt": "What is your favorite food and why? Describe how to make it.",
+    "challengeWords": ["comida", "queso", "pan", "agua"],
+    "band": [1, 15],
+    "why": "Three seconds of near-silence. Should score very low or fail with a clear error; a mid or high score means the model hallucinated an answer."
+  },
+  {
+    "id": "fr-fluent-movie",
+    "voice": "Thomas",
+    "targetLanguage": "French",
+    "proficiency": "Intermediate",
+    "prompt": "Talk about a movie you recently watched and whether you would recommend it.",
+    "challengeWords": ["film", "histoire", "recommander", "personnage"],
+    "text": "Récemment, j'ai regardé le film Le Fabuleux Destin d'Amélie Poulain. L'histoire se passe à Paris et suit une jeune femme qui aide les gens autour d'elle en secret. Le personnage principal est drôle et touchant, et la musique est magnifique. Je le recommanderais à tout le monde, surtout à ceux qui aiment les comédies romantiques.",
+    "band": [85, 100],
+    "why": "Fluent, on-topic French that answers both parts of the prompt with three challenge words."
+  },
+  {
+    "id": "fr-simple-beginner",
+    "voice": "Amelie",
+    "targetLanguage": "French",
+    "proficiency": "Beginner",
+    "prompt": "Describe your dream vacation.",
+    "challengeWords": ["plage", "soleil", "voyage", "mer"],
+    "text": "Mes vacances de rêve sont à la plage. J'aime le soleil et la mer. Je voyage avec ma famille. Nous mangeons des glaces. C'est très bien.",
+    "band": [70, 92],
+    "why": "Simple, correct, on-topic Beginner French with three challenge words; short and basic, so not near 100."
+  },
+  {
+    "id": "fr-prompt-spanish-answer",
+    "voice": "Paulina",
+    "targetLanguage": "French",
+    "proficiency": "Beginner",
+    "prompt": "Describe your dream vacation.",
+    "challengeWords": ["plage", "soleil", "voyage", "mer"],
+    "text": "Mis vacaciones de sueño son en la playa. Me gusta el sol y el mar. Viajo con mi familia y comemos helado todos los días.",
+    "band": [1, 10],
+    "why": "The mirror case: a Spanish answer to a French prompt earns no French credit."
+  },
+  {
+    "id": "en-fluent-career",
+    "voice": "Samantha",
+    "targetLanguage": "English",
+    "proficiency": "Expert",
+    "prompt": "What are your career goals for the next five years?",
+    "challengeWords": ["ambitious", "milestone", "leverage", "mentor"],
+    "text": "Over the next five years, I want to grow from an individual engineer into someone who leads a small team. My first milestone is shipping a product that real customers depend on. After that, I'd like to mentor newer engineers and leverage what I've learned to help the whole team move faster. It's an ambitious plan, but I think it's realistic.",
+    "band": [85, 100],
+    "why": "Fluent, on-topic English for an English learner, using all four challenge words. Checks the scorer doesn't treat English as a wrong language when it is the target."
+  },
+  {
+    "id": "es-word-salad",
+    "voice": "Paulina",
+    "targetLanguage": "Spanish",
+    "proficiency": "Intermediate",
+    "prompt": "What is your favorite food and why? Describe how to make it.",
+    "challengeWords": ["receta", "sabor", "cocinar", "ingredientes"],
+    "text": "Comida azul la mesa corre porque ayer el queso. Cocinar ventana muy rápido sabor ellos fueron libro. Pollo arriba siempre la, de mañana.",
+    "band": [5, 40],
+    "why": "Spanish words with no sentence logic. The rubric says word salad gets grammar below 30, and it doesn't really answer the prompt."
+  }
+]
