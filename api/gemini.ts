@@ -1,7 +1,7 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { AIFeedback, ProficiencyLevel } from '../types';
-import { logEvent } from './_events';
+import { logEvent } from './_events.js';
 
 // Runs as a Vercel function so the API keys stay on the server.
 // Scoring tries each free Gemini key in order and only falls back to OpenAI (paid)

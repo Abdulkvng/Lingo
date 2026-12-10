@@ -1,4 +1,4 @@
-import { sql } from "./_events";
+import { sql } from "./_events.js";
 
 // Usage report for the owner: GET /api/stats?days=7 with "Authorization: Bearer <ADMIN_TOKEN>".
 export default async function handler(req: any, res: any) {
