@@ -1,6 +1,7 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { AIFeedback, ProficiencyLevel } from '../types';
+import { logEvent } from './_events';
 
 // Runs as a Vercel function so the API keys stay on the server.
 // Scoring tries each free Gemini key in order and only falls back to OpenAI (paid)
@@ -16,10 +17,12 @@ const geminiClients = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_2]
 const openaiKey = process.env.OPENAI_API_KEY;
 
 type Json = Record<string, unknown>;
+// Which provider answered a request, for the usage log.
+type Trace = { provider?: string };
 
 // Returns Gemini's JSON text, or null when no Gemini key could answer.
-const askGemini = async (system: string, parts: Json[], schema: Json): Promise<string | null> => {
-    for (const client of geminiClients) {
+const askGemini = async (system: string, parts: Json[], schema: Json, trace: Trace): Promise<string | null> => {
+    for (const [index, client] of geminiClients.entries()) {
         try {
             const response = await client.models.generateContent({
                 model: GEMINI_MODEL,
@@ -27,7 +30,10 @@ const askGemini = async (system: string, parts: Json[], schema: Json): Promise<s
                 config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: schema },
             });
             const text = response.text?.trim();
-            if (text) return text;
+            if (text) {
+                trace.provider = `gemini-${index + 1}`;
+                return text;
+            }
         } catch (error) {
             console.warn("Gemini key failed, trying the next provider:", (error as Error).message);
         }
@@ -73,7 +79,7 @@ const challengeWordsSchema = {
     additionalProperties: false,
 };
 
-const getChallengeWords = async (prompt: string, targetLanguage: string, proficiency: ProficiencyLevel): Promise<string[]> => {
+const getChallengeWords = async (prompt: string, targetLanguage: string, proficiency: ProficiencyLevel, trace: Trace): Promise<string[]> => {
     try {
         // Strictly enforce proficiency level appropriateness
         const system = `You are an expert language curriculum designer. Generate exactly 4 challenging but appropriate vocabulary words or short idioms for a user learning ${targetLanguage} at a **${proficiency}** level.
@@ -85,13 +91,17 @@ Rules:
 4. The words must be relevant to the topic: "${prompt}".
 5. Return them as the "words" array.`;
         const user = `Generate words for: "${prompt}"`;
-        let json = await askGemini(system, [{ text: user }], challengeWordsSchema);
-        if (!json && openaiKey) json = await askOpenAI(system, user, challengeWordsSchema);
+        let json = await askGemini(system, [{ text: user }], challengeWordsSchema, trace);
+        if (!json && openaiKey) {
+            json = await askOpenAI(system, user, challengeWordsSchema);
+            trace.provider = "openai";
+        }
         if (!json) throw new Error(NO_PROVIDER);
         return JSON.parse(json).words;
     } catch (error) {
         console.error("Error getting challenge words:", error);
         // Return a safe fallback if API fails
+        trace.provider = "fallback-words";
         return ["hello", "thank you", "goodbye", "please"];
     }
 };
@@ -145,7 +155,8 @@ const evaluateSpeech = async (
     proficiency: ProficiencyLevel,
     dailyPrompt: string,
     challengeWords: string[],
-    userName: string
+    userName: string,
+    trace: Trace
 ): Promise<{ transcription: string; feedback: AIFeedback }> => {
     const system = `You are 'Lingo', a strict but helpful language examiner. You are evaluating ${userName}, a ${proficiency} level learner of ${targetLanguage}.
 
@@ -176,7 +187,7 @@ const evaluateSpeech = async (
     const gemini = await askGemini(system, [
         { inlineData: { mimeType, data: audioData } },
         { text: `Evaluate this audio response to the prompt: "${dailyPrompt}".` },
-    ], evaluationSchema);
+    ], evaluationSchema, trace);
     if (gemini) return JSON.parse(gemini);
     if (!openaiKey) throw new Error(NO_PROVIDER);
 
@@ -189,6 +200,7 @@ const evaluateSpeech = async (
             `Evaluate this response to the prompt: "${dailyPrompt}".\n\nTranscript:\n${transcription}`,
             feedbackSchema,
         );
+        trace.provider = "openai";
         return { transcription, feedback: JSON.parse(json) };
     } catch (error) {
         console.error("OpenAI backup failed:", (error as Error).message);
@@ -239,32 +251,56 @@ const takeRecording = (ip: string) => {
 const text = (value: unknown, max: number) => typeof value === "string" && value.length > 0 && value.length <= max;
 
 export default async function handler(req: any, res: any) {
-    if (req.method !== "POST") return res.status(405).json({ error: "Use POST." });
-    if (!geminiClients.length && !openaiKey) return res.status(500).json({ error: "The server has no AI keys." });
+    const started = Date.now();
     const body = req.body ?? {};
+    const ip = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || "unknown";
+    const trace: Trace = {};
+    // Every response goes through here so it is logged with how long it took and who answered.
+    const reply = async (status: number, payload: Json, extra: Partial<Parameters<typeof logEvent>[0]> = {}) => {
+        await logEvent({
+            ip,
+            action: typeof body.action === "string" ? body.action.slice(0, 20) : "unknown",
+            status,
+            ms: Date.now() - started,
+            targetLanguage: typeof body.targetLanguage === "string" ? body.targetLanguage.slice(0, 40) : undefined,
+            proficiency: typeof body.proficiency === "string" ? body.proficiency.slice(0, 20) : undefined,
+            provider: trace.provider,
+            error: typeof payload.error === "string" ? payload.error : undefined,
+            ...extra,
+        });
+        return res.status(status).json(payload);
+    };
+
+    if (req.method !== "POST") return res.status(405).json({ error: "Use POST." });
+    if (!geminiClients.length && !openaiKey) return reply(500, { error: "The server has no AI keys." });
     if (!text(body.targetLanguage, 40) || !LEVELS.includes(body.proficiency) || !text(body.prompt, 500)) {
-        return res.status(400).json({ error: "Missing or invalid prompt, language or level." });
+        return reply(400, { error: "Missing or invalid prompt, language or level." });
     }
     if (body.action === "words") {
-        return res.status(200).json({ words: await getChallengeWords(body.prompt, body.targetLanguage, body.proficiency) });
+        return reply(200, { words: await getChallengeWords(body.prompt, body.targetLanguage, body.proficiency, trace) });
     }
     if (body.action === "evaluate") {
         const words = Array.isArray(body.challengeWords) ? body.challengeWords.filter((w: unknown) => text(w, 60)).slice(0, 10) : [];
         if (!text(body.audio, MAX_AUDIO_BASE64) || !text(body.mimeType, 60) || !body.mimeType.startsWith("audio/")) {
-            return res.status(400).json({ error: "The recording is missing or too long." });
+            return reply(400, { error: "The recording is missing or too long." });
         }
-        const ip = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || "unknown";
+        const audioKb = Math.round((body.audio.length * 3) / 4 / 1024);
         if (!takeRecording(ip)) {
-            return res.status(429).json({ error: `You've used today's ${DAILY_RECORDINGS} recordings. Come back tomorrow.` });
+            return reply(429, { error: `You've used today's ${DAILY_RECORDINGS} recordings. Come back tomorrow.` }, { audioKb });
         }
         try {
-            const result = await evaluateSpeech(body.audio, body.mimeType, body.targetLanguage, body.proficiency, body.prompt, words, text(body.userName, 60) ? body.userName : "User");
+            const result = await evaluateSpeech(body.audio, body.mimeType, body.targetLanguage, body.proficiency, body.prompt, words, text(body.userName, 60) ? body.userName : "User", trace);
             scoreOverall(result.feedback, body.targetLanguage);
-            return res.status(200).json(result);
+            return reply(200, result as unknown as Json, {
+                audioKb,
+                overall: Math.round(result.feedback.overallScore),
+                targetShare: result.feedback.targetLanguageShare,
+                spokenLanguage: result.feedback.spokenLanguage?.slice(0, 40),
+            });
         } catch (error) {
             usage.set(ip, Math.max(0, (usage.get(ip) ?? 1) - 1)); // a failed call shouldn't use up a recording
-            return res.status(502).json({ error: (error as Error).message });
+            return reply(502, { error: (error as Error).message }, { audioKb });
         }
     }
-    return res.status(400).json({ error: "Unknown action." });
+    return reply(400, { error: "Unknown action." });
 }
