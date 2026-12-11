@@ -7,6 +7,7 @@ import { formatDay } from '../utils/stats';
 
 interface PromptScreenProps {
   prompt: string;
+  followUps: string[];
   onStartRecording: () => void;
   onNavigate: (screen: Screen) => void;
   error: string | null;
@@ -23,6 +24,7 @@ const TOPIC_COLORS: [string, string] = ['#16150F', '#3A372F'];
 
 const PromptScreen: React.FC<PromptScreenProps> = ({
   prompt,
+  followUps,
   onStartRecording,
   onNavigate,
   error,
@@ -53,6 +55,15 @@ const PromptScreen: React.FC<PromptScreenProps> = ({
             <p className="mt-5 font-display text-[28px] sm:text-[36px] lg:text-[44px] leading-[1.05] font-bold tracking-[-0.03em] max-w-[18ch]">
               {prompt}
             </p>
+
+            <ol className="mt-6 space-y-2 max-w-[46ch]">
+              {followUps.map((q, i) => (
+                <li key={q} className="rise flex gap-3 text-paper/75 text-[15px] sm:text-base leading-snug" style={delay(i + 3)}>
+                  <span className="font-mono text-xs text-signal pt-1">{String(i + 1).padStart(2, '0')}</span>
+                  {q}
+                </li>
+              ))}
+            </ol>
 
             <div className="mt-auto pt-8">
               <Eyebrow className="text-signal">Work these in</Eyebrow>

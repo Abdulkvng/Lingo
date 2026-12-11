@@ -7,6 +7,7 @@ import { delay } from './Header';
 
 interface RecordingScreenProps {
   prompt: string;
+  followUps: string[];
   challengeWords: string[];
   onRecordingComplete: (blob: Blob) => void;
   onCancel: () => void;
@@ -15,7 +16,7 @@ interface RecordingScreenProps {
 const BINS = 40; // low end of the spectrum, where speech lives
 const VISUALIZER_COLORS: [string, string] = ['#16150F', '#FF4D1F'];
 
-const RecordingScreen: React.FC<RecordingScreenProps> = ({ prompt, challengeWords, onRecordingComplete, onCancel }) => {
+const RecordingScreen: React.FC<RecordingScreenProps> = ({ prompt, followUps, challengeWords, onRecordingComplete, onCancel }) => {
   const { isRecording, startRecording, stopRecording, cancelRecording, error, volume, analyserRef } = useRecorder({ onRecordingComplete });
   const reduced = useReducedMotion();
   const [seconds, setSeconds] = useState(0);
@@ -94,6 +95,9 @@ const RecordingScreen: React.FC<RecordingScreenProps> = ({ prompt, challengeWord
       <div className="flex-1 min-h-0 flex flex-col items-center px-5 sm:px-8">
         <div className="max-w-3xl text-center pt-4 sm:pt-10">
           <p className="rise font-display text-[26px] sm:text-[34px] lg:text-[42px] leading-[1.08] font-bold tracking-[-0.03em]">{prompt}</p>
+          <p className="rise mt-4 text-paper/60 text-sm sm:text-base leading-relaxed" style={delay(1)}>
+            {followUps.join(' · ')}
+          </p>
           {challengeWords.length > 0 && (
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               {challengeWords.map((word, i) => (

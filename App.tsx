@@ -1,5 +1,5 @@
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { Screen, AIFeedback, Recording, ProficiencyLevel } from './types';
 import PromptScreen from './components/PromptScreen';
 import RecordingScreen from './components/RecordingScreen';
@@ -12,17 +12,8 @@ import OnboardingScreen from './components/OnboardingScreen';
 import HistoryScreen from './components/HistoryScreen';
 import AppShell from './components/AppShell';
 import { evaluateSpeech, getChallengeWords } from './services/geminiService';
+import { getDailyPrompt } from './prompts';
 import { initDB, saveRecordingToDB, getRecordingsFromDB, clearAllRecordingsFromDB } from './services/db';
-
-const PROMPTS = [
-    "Describe your perfect weekend getaway.",
-    "What is your favorite food and why? Describe how to make it.",
-    "Talk about a movie you recently watched and whether you would recommend it.",
-    "Describe your dream vacation.",
-    "What are your career goals for the next five years?",
-    "If you could have dinner with anyone, living or dead, who would it be and why?",
-    "Describe a challenge you overcame and what you learned from it."
-];
 
 // Mirrors the server's daily cap in api/gemini.ts so people hear about it before recording.
 const DAILY_RECORDINGS = 5;
@@ -34,7 +25,6 @@ const recordingsToday = () => {
 
 const App: React.FC = () => {
     const [screen, setScreen] = useState<Screen>(Screen.Loading); // Start loading to check DB/Localstorage
-    const [currentPrompt] = useState<string>(PROMPTS[Math.floor(Math.random() * PROMPTS.length)]);
     const [feedback, setFeedback] = useState<AIFeedback | null>(null);
     const [transcription, setTranscription] = useState<string>('');
     const [error, setError] = useState<string | null>(null);
@@ -52,6 +42,9 @@ const App: React.FC = () => {
     const [targetLanguage, setTargetLanguage] = useState<string>(() => {
         return localStorage.getItem('lingo-language') || 'English';
     });
+
+    const dailyPrompt = useMemo(() => getDailyPrompt(proficiencyLevel), [proficiencyLevel]);
+    const currentPrompt = dailyPrompt.question;
     
     const [challengeWords, setChallengeWords] = useState<string[]>([]);
     const [isLoadingWords, setIsLoadingWords] = useState<boolean>(false);
@@ -198,7 +191,7 @@ const App: React.FC = () => {
         case Screen.Onboarding:
             return <OnboardingScreen onComplete={handleOnboardingComplete} />;
         case Screen.Recording:
-            return <RecordingScreen prompt={currentPrompt} onRecordingComplete={handleRecordingComplete} onCancel={handleCancelRecording} challengeWords={challengeWords} />;
+            return <RecordingScreen prompt={currentPrompt} followUps={dailyPrompt.followUps} onRecordingComplete={handleRecordingComplete} onCancel={handleCancelRecording} challengeWords={challengeWords} />;
         case Screen.Loading:
             return <LoadingScreen />;
     }
@@ -227,6 +220,7 @@ const App: React.FC = () => {
             default:
                 return <PromptScreen
                             prompt={currentPrompt}
+                            followUps={dailyPrompt.followUps}
                             onStartRecording={handleStartRecording}
                             onNavigate={handleNavigation}
                             error={error}
