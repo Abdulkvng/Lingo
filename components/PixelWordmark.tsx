@@ -22,25 +22,39 @@ function random(seed: number) {
   };
 }
 
-// Lay the word out in a scratch canvas and keep every pixel the letters cover. Rows come from the
-// measured ink box so the descender of the "g" isn't clipped.
+// Lay the word out in a scratch canvas and keep every pixel the letters cover. The word is drawn
+// large first and its real ink box is found from the pixels, so the grid fits the letters exactly:
+// measureText's boxes ignore letterSpacing, which pushed the "o" past the edge and off-center.
 function letterPixels() {
+  const big = document.createElement('canvas');
+  big.width = 800;
+  big.height = 200;
+  const draw = big.getContext('2d', { willReadFrequently: true })!;
+  draw.font = FONT;
+  draw.letterSpacing = `${TRACKING * 100}px`;
+  draw.fillText(WORD, 50, 130);
+  const ink = draw.getImageData(0, 0, big.width, big.height).data;
+  let left = big.width, right = 0, top = big.height, bottom = 0;
+  for (let y = 0; y < big.height; y++) {
+    for (let x = 0; x < big.width; x++) {
+      if (ink[(y * big.width + x) * 4 + 3] === 0) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+
+  // Scale the ink box into the grid with one column of margin on each side.
+  const width = right - left + 1;
+  const height = bottom - top + 1;
+  const scale = (COLS - 2) / width;
+  const rows = Math.ceil(height * scale) + 2;
   const scratch = document.createElement('canvas');
-  const context = scratch.getContext('2d')!;
-  const setFont = (px: number) => {
-    context.font = FONT.replace('100px', `${px}px`);
-    context.letterSpacing = `${TRACKING * px}px`;
-  };
-  setFont(100);
-  const box = context.measureText(WORD);
-  // The trailing letter spacing is negative, so add it back to fit the last letter exactly.
-  const scale = COLS / (box.width - TRACKING * 100);
-  const ascent = box.actualBoundingBoxAscent * scale;
-  const rows = Math.ceil(ascent + box.actualBoundingBoxDescent * scale) + 2;
   scratch.width = COLS;
   scratch.height = rows;
-  setFont(100 * scale);
-  context.fillText(WORD, 0, 1 + ascent);
+  const context = scratch.getContext('2d', { willReadFrequently: true })!;
+  context.drawImage(big, left, top, width, height, 1, 1, COLS - 2, height * scale);
   const data = context.getImageData(0, 0, COLS, rows).data;
   const points: [number, number][] = [];
   for (let y = 0; y < rows; y++) for (let x = 0; x < COLS; x++) if (data[(y * COLS + x) * 4 + 3] > 128) points.push([x, y]);
