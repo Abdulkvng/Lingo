@@ -132,7 +132,7 @@ const App: React.FC = () => {
     const handleRecordingComplete = useCallback(async (audioBlob: Blob) => {
         setScreen(Screen.Loading);
         try {
-            const result = await evaluateSpeech(audioBlob, targetLanguage, proficiencyLevel, currentPrompt, challengeWords, userName || 'User');
+            const result = await evaluateSpeech(audioBlob, targetLanguage, proficiencyLevel, currentPrompt, challengeWords, userName || 'User', dailyPrompt.followUps);
             if (result.transcription && result.feedback) {
                 localStorage.setItem('lingo-recordings-today', `${utcDay()}:${recordingsToday() + 1}`);
                 setFeedback(result.feedback);
@@ -163,7 +163,7 @@ const App: React.FC = () => {
             setError(errorMessage);
             setScreen(Screen.Prompt);
         }
-    }, [currentPrompt, targetLanguage, proficiencyLevel, challengeWords, userName]);
+    }, [currentPrompt, dailyPrompt, targetLanguage, proficiencyLevel, challengeWords, userName]);
     
     const handleNavigation = (targetScreen: Screen) => {
         setError(null);

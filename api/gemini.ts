@@ -147,7 +147,10 @@ const feedbackSchema = {
         clarity: { ...feedbackItemSchema, description: "Evaluation of how clear the speech was AND IF IT DIRECTLY ANSWERED THE PROMPT." },
         overallScore: { type: "number", description: "The mathematical average of the 5 sub-scores." },
         spokenLanguage: { type: "string", description: "The main language the learner actually spoke, in English (e.g. \"English\")." },
-        targetLanguageShare: { type: "number", description: "Percent (0-100) of the spoken answer that was in the target language." },
+        targetLanguageWords: { type: "integer", description: "How many spoken words were in the target language." },
+        otherLanguageWords: { type: "integer", description: "How many spoken words were in any other language." },
+        grammarErrors: { type: "integer", description: "How many grammar errors were made in the target-language part, counting each occurrence." },
+        wordSalad: { type: "boolean", description: "True when the words don't form sentences." },
         challengeWordsUsed: {
             type: "array",
             items: {
@@ -158,7 +161,7 @@ const feedbackSchema = {
             }
         }
     },
-    required: ["grammar", "pronunciation", "fluency", "vocabulary", "clarity", "overallScore", "spokenLanguage", "targetLanguageShare", "challengeWordsUsed"],
+    required: ["grammar", "pronunciation", "fluency", "vocabulary", "clarity", "overallScore", "spokenLanguage", "targetLanguageWords", "otherLanguageWords", "grammarErrors", "wordSalad", "challengeWordsUsed"],
     additionalProperties: false,
 };
 
@@ -185,29 +188,35 @@ const evaluateSpeech = async (
     dailyPrompt: string,
     challengeWords: string[],
     userName: string,
+    followUps: string[],
     trace: Trace
 ): Promise<{ transcription: string; feedback: AIFeedback }> => {
     const system = (pronunciation: string) => `You are 'Lingo', a fair and consistent language examiner. ${userName} is a ${proficiency} learner of ${targetLanguage} answering the prompt: "${dailyPrompt}".
-A strong ${proficiency} answer is ${LEVEL_EXPECTATIONS[proficiency]}. Judge against that, not against a native speaker.
+A strong ${proficiency} answer is ${LEVEL_EXPECTATIONS[proficiency]}. Judge against that, not against a native speaker.${followUps.length ? `
+The prompt came with optional follow-up questions: ${followUps.map(q => `"${q}"`).join(", ")}. Talking about them is on topic. Answering them is not required, so don't lower any score for skipping them.` : ""}
 
 LANGUAGE
 - Only judge words actually spoken. If the recording has no speech, every skill is 0.
-- Report the main language actually spoken as spokenLanguage, and the percent of the words that were in ${targetLanguage} as targetLanguageShare (100 = all ${targetLanguage}, 0 = none).
-- Score the skills only on the ${targetLanguage} part, as if the rest had not been said. Don't lower them for the part in another language, or for the answer being mixed: Lingo multiplies every score by targetLanguageShare afterwards, so lowering them yourself would count it twice. If nothing was said in ${targetLanguage}, every skill is 0.
+- Report the main language actually spoken as spokenLanguage.
+- Count the spoken words: targetLanguageWords in ${targetLanguage}, otherLanguageWords in any other language. Count every word; don't estimate. Names and words shared by both languages count as ${targetLanguage}.
+- Score the skills only on the ${targetLanguage} part, as if the rest had not been said. Don't lower them for the part in another language, or for the answer being mixed: Lingo scales every score by the share of ${targetLanguage} words afterwards, so lowering them yourself would count it twice. If nothing was said in ${targetLanguage}, every skill is 0.
+- grammarErrors: the number of grammar errors in the ${targetLanguage} part (wrong conjugation, agreement, word order, missing or wrong article), counting each occurrence. wordSalad: true when the words don't form sentences.
 
 SCORES
-Give every skill a whole number from 0 to 100 in steps of 5, using these anchors:
-- 90-100: excellent for the level; nothing a teacher would correct. If you would not correct anything, score at least 90.
-- 75-85: good; a few small slips that don't affect meaning.
-- 55-70: understandable, but with repeated errors (agreement, conjugation, word order) or a very limited range.
-- 30-50: hard to follow; frequent errors, broken phrases, or words that don't form sentences.
-- 0-25: almost nothing to judge: silence, a word or two, or word salad.
+Score each skill by deduction, so any examiner reaches the same number:
+1. Start at 100.
+2. Take off points only for problems you can point to in this answer: 5 for a small slip that doesn't change the meaning, 10 for a clear error, 15 for an error that changes or hides the meaning. A repeated error counts each time, up to 3 times.
+3. Never take off points for style, for not sounding native, or for anything you can't quote or name. If you find nothing to correct for this level, the score is 100.
+4. Round to a multiple of 5. The result can't go below 0.
+Then apply these limits, which override the deduction:
+- Word salad (words that don't form sentences): every skill is at most 30.
+- Silence, or a word or two: every skill is at most 20.
 
 SKILLS
-- grammar: verb forms, agreement, word order and sentence logic. Word salad is at most 25.
+- grammar: verb forms, agreement, word order and sentence logic.
 - pronunciation: ${pronunciation}
-- fluency: smooth, connected speech of a reasonable length for the level. A word or two is at most 20.
-- vocabulary: range and precision of words for the topic and level.
+- fluency: smooth, connected speech of a reasonable length for the level. Take off 10 if the answer is much shorter than the level expects.
+- vocabulary: precise, varied words for the topic and level. Take off 5 for a wrong or invented word, and 10 if the range is clearly below the level.
 - clarity: how clearly and completely the answer addresses the prompt. A different topic is at most 35. Answering only part of the prompt is at most 75. A greeting or a one-word answer is at most 20.
 - overallScore: the average of the five skills.
 
@@ -250,14 +259,30 @@ Feedback: one or two short, direct points per skill. Address ${userName} by name
 // score is the average of the five skills, capped below 50 when the answer is off-topic and
 // at 20 when it is under five words, which is too short to show any skill.
 const SHORT_ANSWER_WORDS = 5;
-const scoreOverall = (feedback: AIFeedback, targetLanguage: string, transcription: string) => {
+// Models count more consistently than they judge, so the share of target-language words and
+// the caps for grammar errors and word salad come from the counts they report, not their scores.
+type Counts = { targetLanguageWords?: number; otherLanguageWords?: number; grammarErrors?: number; wordSalad?: boolean };
+const GRAMMAR_POINTS_PER_ERROR = 10;
+const WORD_SALAD_MAX = 30;
+const scoreOverall = (feedback: AIFeedback & Counts, targetLanguage: string, transcription: string) => {
     const clamp = (value: unknown) => Math.min(Math.max(Number(value) || 0, 0), 100);
-    const share = clamp(feedback.targetLanguageShare);
+    const target = Math.max(Number(feedback.targetLanguageWords) || 0, 0);
+    const other = Math.max(Number(feedback.otherLanguageWords) || 0, 0);
+    const share = target + other > 0 ? Math.round((target / (target + other)) * 100) : 0;
     feedback.targetLanguageShare = share;
-    for (const skill of [feedback.grammar, feedback.pronunciation, feedback.fluency, feedback.vocabulary, feedback.clarity]) {
+
+    const errors = Math.max(Number(feedback.grammarErrors) || 0, 0);
+    feedback.grammar.score = Math.min(clamp(feedback.grammar.score), Math.max(0, 100 - GRAMMAR_POINTS_PER_ERROR * errors));
+    const skills = [feedback.grammar, feedback.pronunciation, feedback.fluency, feedback.vocabulary, feedback.clarity];
+    for (const skill of skills) {
+        const capped = feedback.wordSalad ? Math.min(clamp(skill.score), WORD_SALAD_MAX) : clamp(skill.score);
         // The rubric asks for steps of 5; snapping here keeps a stray 87 from becoming noise.
-        skill.score = Math.max(1, Math.round((Math.round(clamp(skill.score) / 5) * 5 * share) / 100));
+        skill.score = Math.max(1, Math.round((Math.round(capped / 5) * 5 * share) / 100));
     }
+    delete feedback.targetLanguageWords;
+    delete feedback.otherLanguageWords;
+    delete feedback.grammarErrors;
+    delete feedback.wordSalad;
     if (share < 50) {
         const spoken = feedback.spokenLanguage && feedback.spokenLanguage !== targetLanguage ? feedback.spokenLanguage : "another language";
         feedback.clarity.feedback = `Most of this answer was in ${spoken}, not ${targetLanguage}, so it can't score well. Try answering in ${targetLanguage}, even with simple words. ${feedback.clarity.feedback}`;
@@ -332,7 +357,8 @@ export default async function handler(req: any, res: any) {
             return reply(429, { error: `You've used today's ${DAILY_RECORDINGS} recordings. Come back tomorrow.` }, { audioKb });
         }
         try {
-            const result = await evaluateSpeech(body.audio, body.mimeType, body.targetLanguage, body.proficiency, body.prompt, words, text(body.userName, 60) ? body.userName : "User", trace);
+            const followUps = Array.isArray(body.followUps) ? body.followUps.filter((q: unknown) => text(q, 200)).slice(0, 4) : [];
+            const result = await evaluateSpeech(body.audio, body.mimeType, body.targetLanguage, body.proficiency, body.prompt, words, text(body.userName, 60) ? body.userName : "User", followUps, trace);
             scoreOverall(result.feedback, body.targetLanguage, result.transcription ?? "");
             return reply(200, result as unknown as Json, {
                 audioKb,

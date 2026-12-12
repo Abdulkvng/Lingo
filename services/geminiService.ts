@@ -40,7 +40,8 @@ export const evaluateSpeech = async (
     proficiency: ProficiencyLevel,
     dailyPrompt: string,
     challengeWords: string[],
-    userName: string
+    userName: string,
+    followUps: string[] = []
 ): Promise<{ transcription: string; feedback: AIFeedback }> => {
     return callGemini({
         action: 'evaluate',
@@ -51,5 +52,6 @@ export const evaluateSpeech = async (
         prompt: dailyPrompt,
         challengeWords,
         userName,
+        followUps,
     });
 };
