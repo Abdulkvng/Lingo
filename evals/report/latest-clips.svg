@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="482" viewBox="0 0 760 482">
+<rect width="760" height="482" rx="12" fill="#FAF8F3"/>
+<text x="24" y="36" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#16150F">Score per clip against its expected band</text>
+<text x="24" y="58" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#6F6A5E">Run v4-counts-local · 2026-12-11 · mean of 2 repeats per provider</text>
+<line x1="210" x2="210" y1="84" y2="412" stroke="#DED8CB" stroke-width="1"/>
+<text x="210" y="78" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#6F6A5E" text-anchor="middle">0</text>
+<line x1="337.5" x2="337.5" y1="84" y2="412" stroke="#DED8CB" stroke-width="1"/>
+<text x="337.5" y="78" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#6F6A5E" text-anchor="middle">25</text>
+<line x1="465" x2="465" y1="84" y2="412" stroke="#DED8CB" stroke-width="1"/>
+<text x="465" y="78" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#6F6A5E" text-anchor="middle">50</text>
+<line x1="592.5" x2="592.5" y1="84" y2="412" stroke="#DED8CB" stroke-width="1"/>
+<text x="592.5" y="78" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#6F6A5E" text-anchor="middle">75</text>
+<line x1="720" x2="720" y1="84" y2="412" stroke="#DED8CB" stroke-width="1"/>
+<text x="720" y="78" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#6F6A5E" text-anchor="middle">100</text>
+<text x="196" y="112" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#16150F" text-anchor="end">es-fluent-food</text>
+<rect x="643.5" y="99" width="76.5" height="18" rx="4" fill="#E6E1D6"><title>expected 85–100</title></rect>
+<g><title>Gemini es-fluent-food: 100, 100 (mean 100, band 85–100)</title><circle cx="720" cy="103" r="6" fill="#2F5FD0" stroke="#FAF8F3" stroke-width="2"/></g>
+<g><title>Groq es-fluent-food: 98, 98 (mean 98, band 85–100)</title><path d="M709.8 106L716.8 113L709.8 120L702.8 113Z" fill="#E8461A" stroke="#FAF8F3" stroke-width="2"/></g>
+<text x="196" y="144" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#16150F" text-anchor="end">es-fluent-weekend-expert</text>
+<rect x="618" y="131" width="102" height="18" rx="4" fill="#E6E1D6"><title>expected 80–100</title></rect>
+<g><title>Gemini es-fluent-weekend-expert: 100, 100 (mean 100, band 80–100)</title><circle cx="720" cy="135" r="6" fill="#2F5FD0" stroke="#FAF8F3" stroke-width="2"/></g>
+<g><title>Groq es-fluent-weekend-expert: 98, 98 (mean 98, band 80–100)</title><path d="M709.8 138L716.8 145L709.8 152L702.8 145Z" fill="#E8461A" stroke="#FAF8F3" stroke-width="2"/></g>
+<text x="196" y="176" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#16150F" text-anchor="end">es-simple-beginner</text>
+<rect x="567" y="163" width="112.20000000000005" height="18" rx="4" fill="#E6E1D6"><title>expected 70–92</title></rect>
+<g><title>Gemini es-simple-beginner: 100, 100 (mean 100, band 70–92)</title><circle cx="720" cy="167" r="6" fill="#2F5FD0" stroke="#FAF8F3" stroke-width="2"/></g>
+<g><title>Groq es-simple-beginner: 100, 100 (mean 100, band 70–92)</title><path d="M720 170L727 177L720 184L713 177Z" fill="#E8461A" stroke="#FAF8F3" stroke-width="2"/></g>
+<text x="196" y="208" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#16150F" text-anchor="end">es-grammar-errors</text>
+<rect x="414" y="195" width="163.20000000000005" height="18" rx="4" fill="#E6E1D6"><title>expected 40–72</title></rect>
+<g><title>Gemini es-grammar-errors: 84, 84 (mean 84, band 40–72)</title><circle cx="638.4" cy="199" r="6" fill="#2F5FD0" stroke="#FAF8F3" stroke-width="2"/></g>
+<g><title>Groq es-grammar-errors: 88, 83 (mean 85.5, band 40–72)</title><path d="M646.05 202L653.05 209L646.05 216L639.05 209Z" fill="#E8461A" stroke="#FAF8F3" stroke-width="2"/></g>
+<text x="196" y="240" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#16150F" text-anchor="end">es-half-english</text>
+<rect x="337.5" y="227" width="168.29999999999995" height="18" rx="4" fill="#E6E1D6"><title>expected 25–58</title></rect>
+<g><title>Gemini es-half-english: 41, 41 (mean 41, band 25–58)</title><circle cx="419.1" cy="231" r="6" fill="#2F5FD0" stroke="#FAF8F3" stroke-width="2"/></g>
+<g><title>Groq es-half-english: 35, 35 (mean 35, band 25–58)</title><path d="M388.5 234L395.5 241L388.5 248L381.5 241Z" fill="#E8461A" stroke="#FAF8F3" stroke-width="2"/></g>
+<text x="196" y="272" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#16150F" text-anchor="end">es-off-prompt</text>
+<rect x="261" y="259" width="198.89999999999998" height="18" rx="4" fill="#E6E1D6"><title>expected 10–49</title></rect>
+<g><title>Gemini es-off-prompt: 49, 49 (mean 49, band 10–49)</title><circle cx="459.9" cy="263" r="6" fill="#2F5FD0" stroke="#FAF8F3" stroke-width="2"/></g>
+<g><title>Groq es-off-prompt: 49, 49 (mean 49, band 10–49)</title><path d="M459.9 266L466.9 273L459.9 280L452.9 273Z" fill="#E8461A" stroke="#FAF8F3" stroke-width="2"/></g>
+<text x="196" y="304" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#16150F" text-anchor="end">fr-fluent-movie</text>
+<rect x="643.5" y="291" width="76.5" height="18" rx="4" fill="#E6E1D6"><title>expected 85–100</title></rect>
+<g><title>Gemini fr-fluent-movie: 100, 100 (mean 100, band 85–100)</title><circle cx="720" cy="295" r="6" fill="#2F5FD0" stroke="#FAF8F3" stroke-width="2"/></g>
+<g><title>Groq fr-fluent-movie: 98 (mean 98, band 85–100)</title><path d="M709.8 298L716.8 305L709.8 312L702.8 305Z" fill="#E8461A" stroke="#FAF8F3" stroke-width="2"/></g>
+<text x="196" y="336" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#16150F" text-anchor="end">fr-simple-beginner</text>
+<rect x="567" y="323" width="112.20000000000005" height="18" rx="4" fill="#E6E1D6"><title>expected 70–92</title></rect>
+<g><title>Gemini fr-simple-beginner: 97, 97 (mean 97, band 70–92)</title><circle cx="704.7" cy="327" r="6" fill="#2F5FD0" stroke="#FAF8F3" stroke-width="2"/></g>
+<text x="196" y="368" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#16150F" text-anchor="end">en-fluent-career</text>
+<rect x="643.5" y="355" width="76.5" height="18" rx="4" fill="#E6E1D6"><title>expected 85–100</title></rect>
+<g><title>Gemini en-fluent-career: 100, 100 (mean 100, band 85–100)</title><circle cx="720" cy="359" r="6" fill="#2F5FD0" stroke="#FAF8F3" stroke-width="2"/></g>
+<text x="196" y="400" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#16150F" text-anchor="end">es-word-salad</text>
+<rect x="235.5" y="387" width="178.5" height="18" rx="4" fill="#E6E1D6"><title>expected 5–40</title></rect>
+<g><title>Gemini es-word-salad: 28, 28 (mean 28, band 5–40)</title><circle cx="352.8" cy="391" r="6" fill="#2F5FD0" stroke="#FAF8F3" stroke-width="2"/></g>
+<g><title>Groq es-word-salad: 30 (mean 30, band 5–40)</title><path d="M363 394L370 401L363 408L356 401Z" fill="#E8461A" stroke="#FAF8F3" stroke-width="2"/></g>
+<g><title>Gemini</title><circle cx="30" cy="438" r="6" fill="#2F5FD0" stroke="#FAF8F3" stroke-width="2"/></g>
+<text x="42" y="442" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#16150F">Gemini (gemini-3.1-flash-lite)</text>
+<g><title>Groq</title><path d="M250 431L257 438L250 445L243 438Z" fill="#E8461A" stroke="#FAF8F3" stroke-width="2"/></g>
+<text x="262" y="442" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#16150F">Groq (whisper-large-v3 + gpt-oss-120b)</text>
+<rect x="520" y="430" width="26" height="14" rx="3" fill="#E6E1D6"/>
+<text x="554" y="442" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#16150F">expected band</text>
+<text x="24" y="466" font-family="Instrument Sans, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#6F6A5E">No score: Groq on fr-simple-beginner, Groq on en-fluent-career (free daily quota ran out mid-run).</text>
+</svg>

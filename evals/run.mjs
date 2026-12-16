@@ -5,6 +5,7 @@
 //   node evals/make-clips.mjs
 //   node evals/run.mjs [--url https://lingo-kvng.vercel.app] [--repeats 3] [--providers gemini,groq]
 //                      [--clips id1,id2] [--label baseline]
+//   node evals/report.mjs   (rebuilds evals/README.md and its charts from every saved run)
 //
 // The owner token comes from LINGO_ADMIN_TOKEN, or else the macOS keychain item lingo-admin-token.
 import { execFileSync } from "node:child_process";
