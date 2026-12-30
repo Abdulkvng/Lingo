@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://lingo-kvng.vercel.app/sitemap.xml

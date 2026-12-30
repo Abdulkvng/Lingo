@@ -1,7 +1,10 @@
-<div align="center">
+# Lingo
 
+An AI speech coach. Answer one prompt a day out loud, and Lingo scores your grammar, pronunciation, fluency, vocabulary and clarity.
 
-View your app in AI Studio: https://ai.studio/apps/drive/1ma5PggFU8WEPWlqBV6BtnfeVupXJPfOD
+**Try it:** https://lingo-kvng.vercel.app
+
+Built by [Abdulrahman Sadiq](https://kvng.dev/) with React, TypeScript and Gemini. The scoring tests are in [`evals/`](evals/).
 
 ## Run Locally
 
