@@ -79,6 +79,9 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
             <button type="submit" className={`${BUTTON.primary} rise mt-6 self-start`} style={delay(3)}>
               Continue <Arrow />
             </button>
+            <p className="mt-10 text-sm text-muted">
+              Built by <a href="https://kvng.dev/" className="underline underline-offset-2 hover:text-ink">Abdulrahman Sadiq</a>
+            </p>
           </form>
         )}
 
